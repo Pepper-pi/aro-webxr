@@ -185,7 +185,11 @@ zones.onLand = () => { const shore = hexes.at(walker.feet.x, walker.feet.z); hex
 zones.seatHexes(hexes.list);
 const outdoor = createOutdoor(scene, renderer, zones, hexes);
 const house = createHouse(scene, outdoor);
-zones.seatHouse((parts) => house.mount(parts));
+post.watch(avatar.group);
+zones.seatHouse((parts) => {
+  house.mount(parts);
+  for (const root of house.outlineRoots()) post.watch(root);
+});
 zones.onHexTap = (sx, sy) => {
   const h = hexes.hit(sx, sy);
   if (!h) return false;
@@ -1268,7 +1272,8 @@ function tickStep(dt, draw) {
   const chasing = mapFollow || chaseDist > 0.45;
   const inCity = zones.name === 'block' || zones.name === 'ruin';
   const hiLook = settings.gfx !== 'low' && !phone && !ar.on;
-  post.bloom = hiLook && (inCity || zones.name === 'meadow' || zones.name === 'hub');
+  post.anime = hiLook;
+  post.bloom = hiLook && !post.anime && (inCity || zones.name === 'meadow' || zones.name === 'hub');
   post.direct = !!(phone && ar.on);
   post.bloomStrength = inCity ? 0.48 : zones.name === 'hub' ? 0.035 : 0.16;
   post.bloomThreshold = inCity ? 0.9 : zones.name === 'hub' ? 1.45 : 0.7;
@@ -1524,7 +1529,11 @@ function tickStep(dt, draw) {
     questEl.style.visibility = (open || zones.rodOut || outdoor.open) ? 'hidden' : '';
   }
   if (draw && (!q.has('fast') || forceDraw)) {
-    if (outdoor.open) outdoor.render();
+    if (outdoor.open) {
+      outdoor.fit();
+      if (post.anime) post.render(outdoor.scene, outdoor.camera, null, SUN);
+      else outdoor.render();
+    }
     else if (renderer.xr.isPresenting) renderer.render(scene, camera);
     else post.render(scene, camera, hideStaff ? null : staff, SUN);
     if (q.has('clip')) renderer.getContext().finish?.();

@@ -482,6 +482,7 @@ export function createHouse(scene, outdoor) {
   return {
     mount, update,
     ids() { return pieces.map((p) => p.id); },
+    outlineRoots() { return pieces.map((p) => p.root); },
     lift(id) { const piece = pieces.find((p) => p.id === id); if (piece) beginMove(piece); },
     get held() { return held; },
     get focus() { return focus; },

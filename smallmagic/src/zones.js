@@ -1137,6 +1137,8 @@ export function createZones({ scene, world, walker, camera, air, detail = 'high'
     new THREE.SphereGeometry(0.03, 8, 6),
     new THREE.MeshBasicMaterial({ color: '#ffc56a', transparent: true, opacity: 0.85 }),
   );
+  flame.userData.bloom = true;
+  glass.userData.bloom = true;
   flame.position.y = 0.86;
   for (const yaw of [0, Math.PI / 2]) {
     const bar = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.16, 0.012), brassMat);
@@ -1356,6 +1358,7 @@ export function createZones({ scene, world, walker, camera, air, detail = 'high'
     if (!(atLake || name === 'block') || skyLanterns.length >= lanternCap) return false;
     const g = new THREE.Group();
     g.name = 'sky-lantern';
+    g.userData.bloom = true;
     const shell = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.14, 0.28, 8, 1, true), lanternPaper);
     const top = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.08, 8), lanternPaper);
     top.position.y = 0.1;

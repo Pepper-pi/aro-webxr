@@ -434,14 +434,18 @@ function hoursLeft(until) {
     }
   }
 
-  function render() {
+  function fit() {
     const canvas = renderer.domElement;
     const w = canvas.clientWidth || window.innerWidth;
     const h = canvas.clientHeight || window.innerHeight;
-    if (cam.aspect !== w / h) {
+    if (cam.aspect !== w / Math.max(1, h)) {
       cam.aspect = w / Math.max(1, h);
       cam.updateProjectionMatrix();
     }
+  }
+
+  function render() {
+    fit();
     renderer.setRenderTarget(null);
     renderer.setClearColor('#9ec8ea', 1);
     renderer.render(outdoorScene, cam);
@@ -453,7 +457,10 @@ function hoursLeft(until) {
   return {
     get open() { return open; },
     get wallet() { return wallet; },
+    get scene() { return outdoorScene; },
+    get camera() { return cam; },
     update,
+    fit,
     render,
     simulate,
     enableGps,

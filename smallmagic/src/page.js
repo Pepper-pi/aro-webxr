@@ -5,8 +5,15 @@
 // The staff is drawn last, by itself, over everything.
 import * as THREE from 'three';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { createAnime } from './anime.js';
 
 const QUAD = /* glsl */ `out vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`;
+
+function blackTex() {
+  const tex = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1);
+  tex.needsUpdate = true;
+  return tex;
+}
 
 export function createPage(renderer) {
   let direct = false;
@@ -15,11 +22,11 @@ export function createPage(renderer) {
   scene.depthTexture = new THREE.DepthTexture(size.x, size.y, THREE.UnsignedIntType);
   const print = new THREE.ShaderMaterial({
     glslVersion: THREE.GLSL3, depthTest: false, depthWrite: false,
-    uniforms: { tDrawn: { value: scene.texture }, tDepth: { value: scene.depthTexture }, uSize: { value: size.clone() }, uSunUv: { value: new THREE.Vector3() }, uSunCol: { value: new THREE.Color('#fff0d2') }, uHeat: { value: 0 }, uDoom: { value: 0 }, uInk: { value: 0 }, uWhite: { value: 0 }, uBlaze: { value: 0 }, uPaint: { value: 1 }, uGrade: { value: 1 }, uDusk: { value: 0 }, uExpose: { value: 1 }, uShock: { value: new THREE.Vector4(0.5, 0.5, 0, 0) }, uHole: { value: new THREE.Vector4(0.5, 0.5, 0, 0) }, uHoleB: { value: new THREE.Vector4(0, 0, 0, 0) }, uHoleC: { value: new THREE.Vector4(0.1, 1000, 1, 1) }, uDoomCol: { value: new THREE.Vector3(0.5, 0.06, 0.05) }, uDoomKeep: { value: 0.05 } },
+    uniforms: { tDrawn: { value: scene.texture }, tDepth: { value: scene.depthTexture }, tBloom: { value: blackTex() }, uSize: { value: size.clone() }, uSunUv: { value: new THREE.Vector3() }, uSunCol: { value: new THREE.Color('#fff0d2') }, uHeat: { value: 0 }, uDoom: { value: 0 }, uInk: { value: 0 }, uWhite: { value: 0 }, uBlaze: { value: 0 }, uPaint: { value: 1 }, uGrade: { value: 1 }, uDusk: { value: 0 }, uExpose: { value: 1 }, uSelBloom: { value: 0 }, uDisplay: { value: 1 }, uShock: { value: new THREE.Vector4(0.5, 0.5, 0, 0) }, uHole: { value: new THREE.Vector4(0.5, 0.5, 0, 0) }, uHoleB: { value: new THREE.Vector4(0, 0, 0, 0) }, uHoleC: { value: new THREE.Vector4(0.1, 1000, 1, 1) }, uDoomCol: { value: new THREE.Vector3(0.5, 0.06, 0.05) }, uDoomKeep: { value: 0.05 } },
     vertexShader: QUAD,
     fragmentShader: /* glsl */ `
       precision highp float;
-      uniform sampler2D tDrawn; uniform sampler2D tDepth; uniform vec2 uSize; uniform vec3 uSunUv; uniform vec3 uSunCol; uniform float uHeat; uniform float uDoom; uniform float uInk; uniform float uWhite; uniform float uBlaze; uniform float uPaint; uniform float uGrade; uniform float uDusk; uniform float uExpose; uniform vec4 uShock; uniform vec4 uHole; uniform vec4 uHoleB; uniform vec4 uHoleC; uniform vec3 uDoomCol; uniform float uDoomKeep;
+      uniform sampler2D tDrawn; uniform sampler2D tDepth; uniform sampler2D tBloom; uniform vec2 uSize; uniform vec3 uSunUv; uniform vec3 uSunCol; uniform float uHeat; uniform float uDoom; uniform float uInk; uniform float uWhite; uniform float uBlaze; uniform float uPaint; uniform float uGrade; uniform float uDusk; uniform float uExpose; uniform float uSelBloom; uniform float uDisplay; uniform vec4 uShock; uniform vec4 uHole; uniform vec4 uHoleB; uniform vec4 uHoleC; uniform vec3 uDoomCol; uniform float uDoomKeep;
       in vec2 vUv;
       layout(location = 0) out vec4 outC;
       float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
@@ -86,7 +93,8 @@ export function createPage(renderer) {
         c *= (1.0 + l / 9.0) / (1.0 + l * 0.62);
         l = dot(c, vec3(0.2126, 0.7152, 0.0722));
         c = mix(vec3(l), c, 1.16);
-        c = pow(clamp(c, 0.0, 1.0), vec3(1.0 / 2.2));
+        c += textureLod(tBloom, vUv, 0.0).rgb * uSelBloom;
+        if (uDisplay > 0.5) c = pow(clamp(c, 0.0, 1.0), vec3(1.0 / 2.2));
         // a little more depth in the darks, and the corners eased
         c = mix(c, c * c * (3.0 - 2.0 * c), 0.22);
         // the instant it lands: ink. Black and white and nothing between, with rays from the place, then the same turned about.
@@ -113,12 +121,18 @@ export function createPage(renderer) {
           c += vec3(1.0, 0.7, 0.82) * shaft * far * 0.42 * max(uSunUv.z, 0.35);
         }
         c *= 1.0 - (0.3 + 0.25 * uDoom + 0.22 * uPaint) * pow(length(vUv - 0.5) * 1.25, 2.4);
+        if (uDisplay < 0.5) c = clamp(c, 0.0, 1.0);
         outC = vec4(c, 1.0);
       }`,
   });
   const bloom = new UnrealBloomPass(size.clone(), 0.55, 0.42, 0.92);
   bloom.renderToScreen = false;
   let bloomOn = false;
+  let animeOn = false;
+  let warned = false;
+  const anime = createAnime(renderer);
+  const graded = new THREE.WebGLRenderTarget(size.x, size.y);
+  graded.texture.colorSpace = THREE.LinearSRGBColorSpace;
   const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), print);
   quad.frustumCulled = false;
   const stage = new THREE.Scene();
@@ -148,6 +162,9 @@ export function createPage(renderer) {
     set grade(v) { print.uniforms.uGrade.value = v ? 1 : 0; },
     set dusk(v) { print.uniforms.uDusk.value = v ? 1 : 0; },
     set bloom(v) { bloomOn = !!v; },
+    set anime(v) { animeOn = !!v && !anime.failed; },
+    get anime() { return animeOn && !anime.failed; },
+    watch(obj) { anime.watch(obj); },
     set direct(v) { direct = !!v; },
     set bloomStrength(v) { bloom.strength = v; },
     set bloomThreshold(v) { bloom.threshold = v; },
@@ -165,6 +182,8 @@ export function createPage(renderer) {
       scene.setSize(size.x, size.y);
       bloom.resolution.copy(size);
       bloom.setSize(size.x, size.y);
+      graded.setSize(size.x, size.y);
+      anime.resize();
       print.uniforms.uSize.value.copy(size);
     },
     /** world, camera: what is seen. hand: { scene, camera }, drawn over it. sun: the way to the sun. */
@@ -182,6 +201,39 @@ export function createPage(renderer) {
       const facing = fwd.dot(sun);
       v.copy(camera.position).addScaledVector(sun, 1000).project(camera);
       print.uniforms.uSunUv.value.set(v.x * 0.5 + 0.5, v.y * 0.5 + 0.5, facing > 0 ? Math.min(1, facing * 1.6) : 0);
+      if (animeOn && !anime.failed) {
+        try {
+          const out = anime.render(world, camera);
+          if (hand) {
+            const prevClear = renderer.autoClear;
+            renderer.setRenderTarget(out.buffer);
+            renderer.autoClear = false;
+            renderer.render(hand.scene, hand.camera);
+            renderer.autoClear = prevClear;
+          }
+          print.uniforms.tDrawn.value = out.color;
+          print.uniforms.tDepth.value = out.depth;
+          print.uniforms.tBloom.value = out.bloom;
+          print.uniforms.uSelBloom.value = 0.55;
+          print.uniforms.uDisplay.value = 1;
+          renderer.setRenderTarget(graded);
+          renderer.clear();
+          renderer.render(stage, flat);
+          out.present(graded);
+          return;
+        } catch (err) {
+          animeOn = false;
+          if (!warned) { console.warn('anime post off', err); warned = true; }
+          print.uniforms.tDrawn.value = scene.texture;
+          print.uniforms.tDepth.value = scene.depthTexture;
+          print.uniforms.uSelBloom.value = 0;
+          print.uniforms.uDisplay.value = 1;
+        }
+      }
+      print.uniforms.tDrawn.value = scene.texture;
+      print.uniforms.tDepth.value = scene.depthTexture;
+      print.uniforms.uSelBloom.value = 0;
+      print.uniforms.uDisplay.value = 1;
       renderer.setRenderTarget(scene);
       renderer.setClearColor(0x000000, 1);
       renderer.clear();

@@ -449,6 +449,7 @@ function dressCanal(root, lib, low, add) {
   const hook = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.16, 4), wood);
   hook.position.set(0, 2.22, 0.15);
   const lantern = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 6), new THREE.MeshBasicMaterial({ color: '#ffd7a4' }));
+  lantern.userData.bloom = true;
   lantern.position.set(0, 2.08, 0.15);
   stand.add(hook, lantern);
   for (let i = 0; i < 3; i++) {

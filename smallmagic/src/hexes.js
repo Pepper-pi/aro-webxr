@@ -116,6 +116,10 @@ export function createHexes(scene, world, camera, walker, zones) {
     const beacon = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.45, 6.5, 6), new THREE.MeshBasicMaterial({ color: def.accent, transparent: true, opacity: 0.9 }));
     beacon.visible = false;
     beacon.position.y = 1.8;
+    beacon.userData.bloom = true;
+    glow.userData.bloom = true;
+    aurora.userData.bloom = true;
+    pillar.userData.bloom = true;
     node.add(fill, edge, glow, outer, runes, beacon, aurora, pillar);
     if (water) node.add(water);
     if (stones) node.add(stones);
