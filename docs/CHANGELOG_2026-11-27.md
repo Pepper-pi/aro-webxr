@@ -46,3 +46,7 @@ The cel rim on High is a dark ink line from the official outline pass, thick eno
 `cannon-es` 0.20.0 (MIT) is a small physics world for crates, pots, a practice lantern, a practice dummy, and the hearth chairs, table, lamp, and plant. Idle bodies sleep. The map is not simulated. The reach disc still picks them up. Letting go throws them along the look, and they tumble and settle.
 
 `@dgreenheck/three-pinata` 2.0.1 (MIT) pre-fractures the crates, pots, dummy, and practice lanterns. Fire, explosions, wind, and a blade swing break them. The pieces become cannon-es bodies, bounce, then fade. Low and a phone use fewer pieces and do not refracture. Characters and the story props are not broken. A broken pot or crate can drop a few coins. A headless pass of the meadow, Long Lake in day and dusk, the canal, the sky deck, the home hub, and Simulate Walk still raises no page errors.
+
+## Block 55
+
+The practice props are built in code: a planked crate with iron bands, a glazed clay pot with a lip, a straw dummy with a burlap head and a crossbar, and a glass lantern. The break still uses three-pinata, and the cut faces stay a lighter wood or clay. A hit holds the clock for about 60 ms, kicks the camera, and throws dust and splinters. Fire breaks add a short warm flash. Thrown props leave a short trail and puff when they land. Low and a phone keep fewer pieces and a smaller dust puff. The composer stays off there. A headless pass of the meadow, Long Lake in day and dusk, the canal, the sky deck, the home hub, and Simulate Walk still raises no page errors.

@@ -1218,6 +1218,11 @@ function tickStep(dt, draw) {
   outdoor.update(dt, inp.move);
   house.update(dt, camera, walker, zones.name === 'hub' && !outdoor.open);
   smash.update(dt);
+  const kick = smash.takeJuice();
+  if (kick) {
+    hitFreeze = Math.max(hitFreeze, 0.06);
+    hitShake = Math.max(hitShake, kick === 'fire' ? 0.085 : 0.05);
+  }
   if (stepInp.turn) followCam.yaw -= stepInp.turn * 1.8 * dt;
   const orbiting = playtest && tour.t >= 28 && tour.t < 36;
   if (playtest) {
@@ -1345,7 +1350,7 @@ function tickStep(dt, draw) {
   }
   if (!xrLive && blast.shake + hole.shake + twister.shake > 0.002) { const s = blast.shake + hole.shake + twister.shake * 0.5; shaking += dt; camera.rotateX(Math.sin(shaking * 61) * Math.sin(shaking * 37 + 1) * 0.03 * s); camera.rotateY(Math.sin(shaking * 53 + 2) * Math.sin(shaking * 29) * 0.03 * s); camera.rotateZ(Math.sin(shaking * 47 + 4) * 0.018 * s); }
   camera.updateMatrixWorld(true);
-  const showBody = !!avatar.ready && !ar.on && !free && (zones.name === 'hub' || zones.name === 'block' || zones.name === 'deck' || zones.atLake || (zones.name === 'meadow' && settings.viewBack && followCam.dist > 1.15));
+  const showBody = !!avatar.ready && !ar.on && (zones.name === 'hub' || zones.name === 'block' || zones.name === 'deck' || zones.atLake || (zones.name === 'meadow' && settings.viewBack && (free || followCam.dist > 1.15)));
   avatar.update(dt, walker, showBody);
   world.update(dt, walker.feet, camera, walker.speed);
   const flats = air.uniforms.uFlat.value;
@@ -1538,6 +1543,10 @@ function tickStep(dt, draw) {
       return el && !el.hidden;
     });
     questEl.style.visibility = (open || zones.rodOut || outdoor.open) ? 'hidden' : '';
+  }
+  if (free && !outdoor.open && !renderer.xr.isPresenting) {
+    camera.position.copy(free.position);
+    camera.lookAt(free.target);
   }
   if (draw && (!q.has('fast') || forceDraw)) {
     if (outdoor.open) {

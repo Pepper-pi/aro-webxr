@@ -442,12 +442,15 @@ export function createHouse(scene, outdoor, smash) {
     ndc.set(0, 0);
     ray.setFromCamera(ndc, camera);
     const hits = ray.intersectObjects(pieces.map((p) => p.hit), false);
-    if (!hits.length || hits[0].distance > 5.5) return null;
-    const piece = pieces.find((p) => p.hit === hits[0].object);
-    if (!piece) return null;
-    const feet = Math.hypot(piece.root.position.x - walker.feet.x, piece.root.position.z - walker.feet.z);
-    if (feet > 4.4) return null;
-    return piece;
+    for (const hit of hits) {
+      if (hit.distance > 5.5) break;
+      const piece = pieces.find((p) => p.hit === hit.object);
+      if (!piece || !piece.root.visible) continue;
+      const feet = Math.hypot(piece.root.position.x - walker.feet.x, piece.root.position.z - walker.feet.z);
+      if (feet > 4.4) continue;
+      return piece;
+    }
+    return null;
   }
 
   function update(dt, camera, walker, inHub) {
