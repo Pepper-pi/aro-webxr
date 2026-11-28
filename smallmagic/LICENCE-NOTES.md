@@ -28,6 +28,8 @@ Code MIT (`LICENSE`). The world is drawn by code in `src/`: there are no models,
 | Hub picking | `three-mesh-bvh` 0.8.3 | Garrett Johnson, MIT |
 | Sky and water | `three/addons/objects/Sky.js`, `Water.js` | three.js, MIT. Already in the three package. No new dependency. The water normal is drawn in the game. |
 | Anime post | `EffectComposer`, `OutlinePass`, `UnrealBloomPass`, `SMAAPass`, `OutputPass` | three.js, MIT. Already in the three package. No new dependency. High and desktop only. |
+| Prop physics | `cannon-es` 0.20.0 | Stefan Hedman and contributors, MIT. Used for crates, pots, lanterns, the practice dummy, and a few hearth pieces. Not the whole map. |
+| Fractures | `@dgreenheck/three-pinata` 2.0.1 | Daniel Greenheck, MIT (`lib/LICENSE`). Crates, pottery, the practice dummy, and practice lanterns only. Characters are not fractured. |
 | Hearth idle, talk, greet, nod | `public/hearth/motion/Idle_Loop.vrma`, `Idle_Talking_Loop.vrma`, `Interact.vrma`, `Yes.vrma` | Quaternius Universal Animation Library, CC0, as `.vrma` in Sanami's open-vrma set (`quaternius/ual1` for the first three, `quaternius/ual2` for `Yes.vrma`, https://huggingface.co/datasets/Sanami/open-vrma). Not Mixamo. Not CMU. |
 | Recordings laid over it in the published game | not in the repo | Sonniss GDC Game Audio Bundles, their own licence; see `MISSING_ASSETS.md` |
 

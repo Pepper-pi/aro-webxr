@@ -135,7 +135,7 @@ function paintStars(g, t) {
   }
 }
 
-export function createHouse(scene, outdoor) {
+export function createHouse(scene, outdoor, smash) {
   const pieces = [];
   const ray = new THREE.Raycaster();
   const ndc = new THREE.Vector2();
@@ -250,6 +250,12 @@ export function createHouse(scene, outdoor) {
     root.userData.houseId = id;
     const hit = proxy(root, id);
     pieces.push({ id, root, hit, verb });
+    if (verb === 'Move' && smash) smash.adopt(root, true);
+  }
+
+  function addProp(spec) {
+    if (!spec?.root || pieces.some((piece) => piece.id === spec.id)) return;
+    addPiece(spec.id, spec.root, spec.verb || 'Throw');
   }
 
   function mount(parts) {
@@ -304,23 +310,33 @@ export function createHouse(scene, outdoor) {
       actBtn.textContent = verbOf(focus) || 'Move';
     }
     if (rotBtn) rotBtn.hidden = !held;
-    if (dropBtn) dropBtn.hidden = !held;
+    if (dropBtn) {
+      dropBtn.hidden = !held;
+      dropBtn.textContent = 'Throw';
+    }
     const useBtn = document.getElementById('hearthUse');
     if (useBtn && held) useBtn.hidden = true;
     if (tvBar) tvBar.hidden = !(inHub && focus?.id === 'tv' && charge >= 0.98 && !held);
     if (panel && !inHub) panel.hidden = true;
   }
+  function canCarry(piece) {
+    return piece && (piece.verb === 'Move' || piece.verb === 'Throw');
+  }
   function beginMove(piece) {
-    if (!piece || piece.verb !== 'Move') return;
+    if (!canCarry(piece)) return;
     held = piece;
-    piece.root.position.y = 0.22;
+    piece.prev = piece.root.position.clone();
+    smash?.hold(piece.root);
     showBars(true);
   }
   function drop() {
     if (!held) return;
-    held.root.position.y = 0;
+    const piece = held;
+    const vel = piece.vel || new THREE.Vector3(0, 2.4, 0);
     held = null;
     placeRing.visible = false;
+    if (smash) smash.toss(piece.root, vel);
+    else piece.root.position.y = 0;
     remember();
     showBars(true);
   }
@@ -330,7 +346,7 @@ export function createHouse(scene, outdoor) {
   }
   function act() {
     if (!focus || charge < 0.98) return;
-    if (focus.verb === 'Move') beginMove(focus);
+    if (canCarry(focus)) beginMove(focus);
     else if (focus.verb === 'Talk') toast(`${focus.id[0].toUpperCase()}${focus.id.slice(1)}: ${LINES[focus.id] || 'Good to see you.'}`);
     else if (focus.verb === 'Change Channel') flip();
     else if (focus.verb === 'Fix Up') { if (panel) panel.hidden = false; paintBuys(); }
@@ -436,22 +452,31 @@ export function createHouse(scene, outdoor) {
 
   function update(dt, camera, walker, inHub) {
     paintScreen(inHub ? dt : 0);
-    if (!inHub) {
+    const next = aimed(camera, walker);
+    if (!inHub && !held && next?.verb !== 'Throw') {
       cue.visible = false;
       charge = 0;
       showBars(false);
+      placeRing.visible = false;
       return;
     }
-    const next = aimed(camera, walker);
     if (held) {
       const yaw = walker.yaw;
-      const x = THREE.MathUtils.clamp(walker.feet.x + Math.sin(yaw) * 1.2, ROOM.minX, ROOM.maxX);
-      const z = THREE.MathUtils.clamp(walker.feet.z + Math.cos(yaw) * 1.2, ROOM.minZ, ROOM.maxZ);
-      held.root.position.x += (x - held.root.position.x) * Math.min(1, dt * 5);
-      held.root.position.z += (z - held.root.position.z) * Math.min(1, dt * 5);
-      held.root.position.y = 0.28;
+      const lookX = Math.sin(yaw);
+      const lookZ = Math.cos(yaw);
+      const span = held.verb === 'Throw' ? null : ROOM;
+      const x = span ? THREE.MathUtils.clamp(walker.feet.x + lookX * 1.35, span.minX, span.maxX) : walker.feet.x + lookX * 1.35;
+      const z = span ? THREE.MathUtils.clamp(walker.feet.z + lookZ * 1.35, span.minZ, span.maxZ) : walker.feet.z + lookZ * 1.35;
+      const before = held.root.position.clone();
+      held.root.position.x += (x - held.root.position.x) * Math.min(1, dt * 6);
+      held.root.position.z += (z - held.root.position.z) * Math.min(1, dt * 6);
+      const lift = held.verb === 'Throw' ? walker.feet.y + 1.05 : 0.55;
+      held.root.position.y += (lift - held.root.position.y) * Math.min(1, dt * 6);
+      const motion = held.root.position.clone().sub(before).divideScalar(Math.max(dt, 0.001));
+      held.vel = new THREE.Vector3(lookX, 0.2, lookZ).normalize().multiplyScalar(6.4).addScaledVector(motion, 0.25);
+      held.vel.y += 2.5;
       placeRing.visible = true;
-      placeRing.position.set(held.root.position.x, 0.05, held.root.position.z);
+      placeRing.position.set(held.root.position.x, walker.feet.y + 0.04, held.root.position.z);
       cue.visible = false;
       showBars(true);
       return;
@@ -483,6 +508,7 @@ export function createHouse(scene, outdoor) {
     mount, update,
     ids() { return pieces.map((p) => p.id); },
     outlineRoots() { return pieces.map((p) => p.root); },
+    addProp,
     lift(id) { const piece = pieces.find((p) => p.id === id); if (piece) beginMove(piece); },
     get held() { return held; },
     get focus() { return focus; },

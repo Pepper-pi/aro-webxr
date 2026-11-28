@@ -214,7 +214,7 @@ export function createPage(renderer) {
           print.uniforms.tDrawn.value = out.color;
           print.uniforms.tDepth.value = out.depth;
           print.uniforms.tBloom.value = out.bloom;
-          print.uniforms.uSelBloom.value = 0.55;
+          print.uniforms.uSelBloom.value = 0.95;
           print.uniforms.uDisplay.value = 1;
           renderer.setRenderTarget(graded);
           renderer.clear();

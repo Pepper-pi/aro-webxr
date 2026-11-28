@@ -10,6 +10,39 @@ import { SMAAPass } from 'three/addons/postprocessing/SMAAPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { TexturePass } from 'three/addons/postprocessing/TexturePass.js';
 
+function inkRim() {
+  return new THREE.ShaderMaterial({
+    uniforms: {
+      maskTexture: { value: null },
+      edgeTexture1: { value: null },
+      edgeTexture2: { value: null },
+      patternTexture: { value: null },
+      edgeStrength: { value: 1 },
+      edgeGlow: { value: 0 },
+      usePatternTexture: { value: 0 },
+    },
+    vertexShader: `varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+    fragmentShader: `
+      varying vec2 vUv;
+      uniform sampler2D maskTexture;
+      uniform sampler2D edgeTexture1;
+      uniform sampler2D edgeTexture2;
+      uniform float edgeStrength;
+      uniform float edgeGlow;
+      void main() {
+        vec4 edgeValue = texture2D(edgeTexture1, vUv) + texture2D(edgeTexture2, vUv) * edgeGlow;
+        float mask = texture2D(maskTexture, vUv).r;
+        float ink = clamp(mask * max(edgeValue.r, max(edgeValue.g, edgeValue.b)) * edgeStrength, 0.0, 1.0);
+        gl_FragColor = vec4(0.05, 0.03, 0.07, smoothstep(0.08, 0.42, ink));
+      }
+    `,
+    blending: THREE.NormalBlending,
+    transparent: true,
+    depthTest: false,
+    depthWrite: false,
+  });
+}
+
 export function createAnime(renderer) {
   const selected = [];
   const dark = new THREE.MeshBasicMaterial({ color: 0x000000 });
@@ -62,19 +95,20 @@ export function createAnime(renderer) {
     renderPass = new RenderPass(new THREE.Scene(), new THREE.Camera());
     beauty.addPass(renderPass);
     outline = new OutlinePass(new THREE.Vector2(draw.x, draw.y), renderPass.scene, renderPass.camera, []);
-    outline.edgeStrength = 2.6;
-    outline.edgeGlow = 0.0;
-    outline.edgeThickness = 1.0;
+    outline.edgeStrength = 2.4;
+    outline.edgeGlow = 0.55;
+    outline.edgeThickness = 3.4;
     outline.pulsePeriod = 0;
-    outline.visibleEdgeColor.set('#161018');
-    outline.hiddenEdgeColor.set('#161018');
+    outline.visibleEdgeColor.set('#ffffff');
+    outline.hiddenEdgeColor.set('#d9d3dc');
+    outline.overlayMaterial = inkRim();
     beauty.addPass(outline);
     const bloomRt = new THREE.WebGLRenderTarget(Math.max(1, draw.x >> 1), Math.max(1, draw.y >> 1), { type: THREE.HalfFloatType });
     bloomComp = new EffectComposer(renderer, bloomRt);
     bloomComp.renderToScreen = false;
     bloomRender = new RenderPass(renderPass.scene, renderPass.camera);
     bloomComp.addPass(bloomRender);
-    const bloom = new UnrealBloomPass(new THREE.Vector2(Math.max(1, draw.x >> 1), Math.max(1, draw.y >> 1)), 0.45, 0.36, 0.22);
+    const bloom = new UnrealBloomPass(new THREE.Vector2(Math.max(1, draw.x >> 1), Math.max(1, draw.y >> 1)), 0.82, 0.78, 0.14);
     bloom.renderToScreen = false;
     bloomComp.addPass(bloom);
     const blank = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1);

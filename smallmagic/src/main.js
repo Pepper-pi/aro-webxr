@@ -21,6 +21,7 @@ import { createMind } from './hearthmind.js';
 import { createHexes } from './hexes.js';
 import { createOutdoor } from './outdoor.js';
 import { createHouse } from './house.js';
+import { createSmash } from './smash.js';
 import { createHub } from './hub.js';
 import { tracked } from './handtrack.js';
 import { createPage } from './page.js';
@@ -184,10 +185,14 @@ zones.onTea = (id) => hub.shareTea(id);
 zones.onLand = () => { const shore = hexes.at(walker.feet.x, walker.feet.z); hexes.grant(shore?.id || 'shore', shore ? 16 : 8); };
 zones.seatHexes(hexes.list);
 const outdoor = createOutdoor(scene, renderer, zones, hexes);
-const house = createHouse(scene, outdoor);
+const smash = createSmash({ scene, world, phone, gain: (n) => outdoor.gain(n) });
+const house = createHouse(scene, outdoor, smash);
+smash.bind(house);
 post.watch(avatar.group);
+for (const root of smash.roots()) post.watch(root);
 zones.seatHouse((parts) => {
   house.mount(parts);
+  smash.mountHub(parts.hub);
   for (const root of house.outlineRoots()) post.watch(root);
 });
 zones.onHexTap = (sx, sy) => {
@@ -612,6 +617,7 @@ settingsEl?.querySelectorAll('[data-gfx]').forEach((b) => b.addEventListener('po
   appeal.quality = !low;
   post.grade = !low;
   zones.setDetail(low || phone);
+  smash.light = low || phone;
   avatar.setTier(low || phone ? 'Phone' : 'High');
   arms.load({ letter: settings.look, tier: armTier() });
   fitView();
@@ -1211,6 +1217,7 @@ function tickStep(dt, draw) {
   const stepInp = { ...inp, look: { x: inp.look.x, y: inp.look.y }, move: planted || outdoor.open ? { x: 0, y: 0 } : inp.move, jump: planted || outdoor.open ? false : inp.jump, sprint: planted || outdoor.open ? false : inp.sprint };
   outdoor.update(dt, inp.move);
   house.update(dt, camera, walker, zones.name === 'hub' && !outdoor.open);
+  smash.update(dt);
   if (stepInp.turn) followCam.yaw -= stepInp.turn * 1.8 * dt;
   const orbiting = playtest && tour.t >= 28 && tour.t < 36;
   if (playtest) {
@@ -1323,7 +1330,7 @@ function tickStep(dt, draw) {
       followCam.dist += (3.05 - followCam.dist) * Math.min(1, dt * 2);
     }
     applyFollow(dt);
-  } else if (chasing) {
+  } else if (chasing && !free) {
     const yaw = walker.yaw;
     const fx = Math.sin(yaw);
     const fz = Math.cos(yaw);
@@ -1450,7 +1457,7 @@ function tickStep(dt, draw) {
   if (discCharge && spells?.cast?.charge >= 0.98) { discCharge = false; spells.release(); padCast = false; }
   ruin?.update(dt * pace);
   if (spells) spells.update(dt * pace, dt); else { blast.update(dt * pace, dt, camera.position); hole.update(dt * pace, dt, camera.position); twister.update(dt * pace, dt, camera.position); }
-  if (spells) zones.hurt(spells.marks);
+  if (spells) { zones.hurt(spells.marks); smash.strike(spells.marks); }
   fire.step(dt * pace, camera.position);
   fx.update(dt * pace);
   sound?.update(dt, { blast, hole, twister, ruin, camera, fire, cast: spells?.cast, world, walker });
@@ -1486,6 +1493,10 @@ function tickStep(dt, draw) {
   const moodBtn = document.getElementById('mood');
   if (moodBtn) moodBtn.hidden = zones.name === 'hub';
   blade.update(dt, klass === 'blade', zones.nearBeast < 14);
+  if (klass === 'blade' && blade.swing > 0.25 && !outdoor.open) {
+    const yaw = walker.yaw;
+    smash.strike([{ x: walker.feet.x + Math.sin(yaw) * 1.15, z: walker.feet.z + Math.cos(yaw) * 1.15, r: 1.35, d: 22, k: 'blade', kx: Math.sin(yaw) * 4.2, kz: Math.cos(yaw) * 4.2 }]);
+  }
   gun.update(dt, klass === 'gunner');
   const casting = !!(inp.cast || spells?.cast?.holding || spells?.cast?.pour || (spells?.cast?.charge || 0) > 0.04);
   const mageEyes = klass === 'mage' && !chasing && !free && zones.name !== 'hub';
@@ -1573,7 +1584,7 @@ if (ambienceBtn) {
   paintAmb();
   ambienceBtn.addEventListener('pointerup', (e) => { ambience.set(!ambience.on); paintAmb(); e.preventDefault(); e.stopPropagation(); });
 }
-const lab = window.lab = { castDisc, discOn: () => discOn, quest, ar, wander, living, street, duel, appeal, mind, hexes, hub, ranger, warden, alchemist, avatar, playtest, familiar, setPostcard, savePostcard, outdoor, house,
+const lab = window.lab = { castDisc, discOn: () => discOn, quest, ar, wander, living, street, duel, appeal, mind, hexes, hub, ranger, warden, alchemist, avatar, playtest, familiar, setPostcard, savePostcard, outdoor, house, smash,
   THREE, camera, input, post, renderer, scene, timings, world, walker, clock, air, fx, fire, flames, spells, ruin, blast, hole, twister, zones, settings, arms, blade, gun, summoner, tune: TUNE, way: world.way, heightAt: world.ground, ground: world.ground, counts: world.counts,
   player: walker,
   follow: { get yaw() { return walker.yaw; }, set yaw(v) { walker.yaw = v; }, get pitch() { return walker.pitch; }, set pitch(v) { walker.pitch = v; }, want: 0, distance: 0, pivot: new THREE.Vector3() },

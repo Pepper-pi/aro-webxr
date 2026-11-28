@@ -7,12 +7,13 @@
     "serve": "node tools/serve.mjs dist 5495"
   },
   "dependencies": {
+    "@dgreenheck/three-pinata": "2.0.1",
     "@pixiv/three-vrm": "^3.6.0",
     "@pixiv/three-vrm-animation": "^3.6.0",
     "@turf/distance": "7.2.0",
+    "cannon-es": "0.20.0",
     "locar": "0.2.12",
     "three": "0.186.1",
-    "three-mesh-bvh": "0.8.3",
     "three-mesh-bvh": "^0.8.3"
   },
   "devDependencies": {

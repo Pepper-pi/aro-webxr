@@ -38,3 +38,11 @@ The sky and water on Long Lake, the Lantern Canal, and the Seaside prom walk are
 ## Block 53
 
 The anime look on High and desktop is the official three.js post stack: `OutlinePass`, a selective `UnrealBloomPass`, `SMAAPass`, and `OutputPass`, through `EffectComposer`. All of them already ship in three (MIT). Nothing new was installed, and `pmndrs/postprocessing` was not added. The outline sits on the player, the companions, and the hub props. Bloom is only the lanterns, the hearth flames, the canal lamps, and the Super Hex bursts. The sky, the water, and the reach disc stay out of that pass. Low and a phone leave the composer off and keep the existing page renderer. If the composer throws, that same renderer takes the frame. A headless pass of the meadow, Long Lake in day and dusk, the canal, the sky deck, the home hub, and Simulate Walk still raises no page errors.
+
+## Block 54
+
+The cel rim on High is a dark ink line from the official outline pass, thick enough to read on a character. Hearth and lantern bloom is a little stronger and softer. Low and a phone still leave the composer off.
+
+`cannon-es` 0.20.0 (MIT) is a small physics world for crates, pots, a practice lantern, a practice dummy, and the hearth chairs, table, lamp, and plant. Idle bodies sleep. The map is not simulated. The reach disc still picks them up. Letting go throws them along the look, and they tumble and settle.
+
+`@dgreenheck/three-pinata` 2.0.1 (MIT) pre-fractures the crates, pots, dummy, and practice lanterns. Fire, explosions, wind, and a blade swing break them. The pieces become cannon-es bodies, bounce, then fade. Low and a phone use fewer pieces and do not refracture. Characters and the story props are not broken. A broken pot or crate can drop a few coins. A headless pass of the meadow, Long Lake in day and dusk, the canal, the sky deck, the home hub, and Simulate Walk still raises no page errors.
