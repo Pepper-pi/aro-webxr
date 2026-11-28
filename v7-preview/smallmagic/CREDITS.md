@@ -11,6 +11,7 @@ Code MIT. The world and everything in it is made in code by Patch.
   `LICENSE-three-avbd.txt` and `THIRD_PARTY_NOTICES.md`. The way things are built to break is from Patch's
   destruction block (MIT).
 - three.js 0.186.1 (MIT), see `THIRD-PARTY-NOTICES.md`.
+- Thrown props use cannon-es 0.20.0 (MIT, Stefan Hedman). Breakable crates, pots, the practice dummy, and practice lanterns use `@dgreenheck/three-pinata` 2.0.1 (MIT, Daniel Greenheck). Characters are not fractured.
 
 ## Sound
 
