@@ -2,7 +2,8 @@
 // Real GPS and device tilt start only from the Enable Outdoor GPS tap, so a phone
 // does not ask on load. Simulate Walk uses locar.fakeGps along the Seaside prom.
 import * as THREE from 'three';
-import { flowWater, makeSky, paintSky, paintWater } from './atmosphere.js';
+import { flowWater, paintWater } from './atmosphere.js';
+import { SUN } from './air.js';
 import { DeviceOrientationControls, LocAR } from 'locar';
 import { distance } from '@turf/distance';
 import { createStreet } from './street.js';
@@ -132,15 +133,78 @@ function cacheMesh(kind) {
   return g;
 }
 
+function meadowSky() {
+  const sky = new THREE.Mesh(new THREE.SphereGeometry(420, 32, 16), new THREE.ShaderMaterial({
+    side: THREE.BackSide,
+    depthWrite: false,
+    depthTest: false,
+    fog: false,
+    uniforms: {
+      uNow: { value: 0 },
+      uSun: { value: SUN.clone() },
+      uZenith: { value: new THREE.Color('#2f79e6') },
+      uHorizon: { value: new THREE.Color('#b9e2ff') },
+      uCloud: { value: new THREE.Color('#fffaf0').multiplyScalar(1.45) },
+      uCloudMid: { value: new THREE.Color('#f6e4ee') },
+      uCloudShade: { value: new THREE.Color('#9fb4ea') },
+      uNight: { value: 0 },
+    },
+    vertexShader: 'varying vec3 vDir; void main() { vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: `
+      varying vec3 vDir; uniform float uNow; uniform float uNight; uniform vec3 uSun; uniform vec3 uZenith; uniform vec3 uHorizon; uniform vec3 uCloud; uniform vec3 uCloudMid; uniform vec3 uCloudShade;
+      float h2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      float n2(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h2(i), h2(i + vec2(1, 0)), f.x), mix(h2(i + vec2(0, 1)), h2(i + vec2(1, 1)), f.x), f.y); }
+      float fbm(vec2 p) { float s = 0.0, a = 0.5; for (int i = 0; i < 5; i++) { s += a * n2(p); p = p * 2.03 + 7.1; a *= 0.5; } return s; }
+      float cloud(vec3 d) {
+        vec2 p = d.xz / (d.y + 0.2) * 1.35 + vec2(uNow * 0.006, 0.0);
+        float m = fbm(p * 0.9 + 3.0) + 0.22 * fbm(p * 3.3);
+        return smoothstep(0.6, 0.76, m) * smoothstep(0.0, 0.07, d.y);
+      }
+      void main() {
+        vec3 d = normalize(vDir);
+        float up = clamp(d.y, 0.0, 1.0), toSun = max(dot(d, uSun), 0.0);
+        vec3 col = mix(uHorizon, uZenith, pow(up, 0.55));
+        col = mix(col, vec3(1.0, 0.93, 0.8), pow(toSun, 6.0) * 0.5);
+        col += vec3(1.0, 0.9, 0.7) * (pow(toSun, 900.0) * 30.0 + pow(toSun, 60.0) * 0.5);
+        float c = cloud(d);
+        if (c > 0.0) {
+          vec3 toS = normalize(uSun - d * dot(uSun, d));
+          float c2 = cloud(normalize(d + toS * 0.045)), c3 = cloud(normalize(d - vec3(0.0, 0.05, 0.0)));
+          float light = clamp((c - c2) * 2.2 + 0.55, 0.0, 1.0), under = clamp((c3 - c) * 1.5 + 0.2, 0.0, 1.0);
+          vec3 cc = mix(uCloudShade, uCloudMid, smoothstep(0.15, 0.5, light));
+          cc = mix(cc, uCloud, smoothstep(0.5, 0.85, light));
+          cc = mix(cc, uCloudShade * 0.9, under * 0.5);
+          col = mix(col, cc, c * 0.96);
+        }
+        if (uNight > 0.5) {
+          col = mix(uHorizon, uZenith, pow(up, 0.45));
+          float star = step(0.996, h2(floor(d.xy * 220.0 + d.zx * 90.0)));
+          col += vec3(0.9, 0.93, 1.0) * star * smoothstep(0.02, 0.2, up);
+          float band = exp(-pow((d.y - 0.42 - d.x * 0.22) * 5.5, 2.0));
+          col += vec3(0.55, 0.28, 0.85) * band * 0.85 * smoothstep(0.05, 0.25, up);
+          col += vec3(0.35, 0.45, 0.95) * band * 0.35 * fbm(d.xz * 3.0 + 2.0);
+        }
+        gl_FragColor = vec4(col, 1.0);
+      }`,
+  }));
+  sky.frustumCulled = false;
+  sky.renderOrder = -10;
+  sky.name = 'meadow-sky';
+  return sky;
+}
+
 export function createOutdoor(scene, renderer, zones, hexes, lightOf, phoneHint = false) {
   const outdoorScene = new THREE.Scene();
   const cam = new THREE.PerspectiveCamera(58, 1, 0.1, 800);
   cam.rotation.set(-0.22, 0.15, 0);
   outdoorScene.add(cam);
-  const promSky = makeSky(400);
-  promSky.material.fog = false;
+  const promSky = meadowSky();
   cam.add(promSky);
-  outdoorScene.fog = new THREE.Fog(phoneHint ? '#b7d8c8' : '#c5e6d4', phoneHint ? 28 : 70, phoneHint ? 110 : 210);
+  outdoorScene.fog = null;
+  const hemi = new THREE.HemisphereLight('#b9e2ff', '#3d6a32', 0.9);
+  const sunLight = new THREE.DirectionalLight('#ffd7a4', 1.25);
+  sunLight.position.copy(SUN).multiplyScalar(30);
+  outdoorScene.add(hemi, sunLight);
   const street = createStreet(!!phoneHint);
   outdoorScene.add(street.map);
   const sea = street.water;
@@ -416,19 +480,15 @@ function hoursLeft(until) {
     } else if (orientation && gpsLive) orientation.update();
     else cam.rotation.set(-0.22, 0.15, 0);
     const mood = zones.dusk ? 'dusk' : 'day';
-    paintSky(promSky, mood);
-    if (promSky.material.uniforms) {
-      const u = promSky.material.uniforms;
-      if (mood === 'dusk') {
-        u.turbidity.value = 5.5;
-        u.rayleigh.value = 2.4;
-        u.mieCoefficient.value = 0.003;
-      } else {
-        u.turbidity.value = 1.8;
-        u.rayleigh.value = 2.8;
-        u.mieCoefficient.value = 0.0008;
-      }
-    }
+    const skyU = promSky.material.uniforms;
+    skyU.uNow.value += dt;
+    skyU.uSun.value.copy(SUN);
+    skyU.uNight.value = zones.dusk ? 1 : 0;
+    skyU.uZenith.value.set(zones.dusk ? '#050814' : '#2f79e6');
+    skyU.uHorizon.value.set(zones.dusk ? '#1c1038' : '#b9e2ff');
+    hemi.intensity = zones.dusk ? 0.35 : 0.9;
+    sunLight.intensity = zones.dusk ? 0.45 : 1.25;
+    sunLight.color.set(zones.dusk ? '#ff8a45' : '#ffd7a4');
     street.dusk = zones.dusk;
     paintWater(sea, mood);
     if (promSky.material.uniforms.time) promSky.material.uniforms.time.value += dt;
@@ -468,15 +528,9 @@ function hoursLeft(until) {
     fit();
     renderer.setRenderTarget(null);
     renderer.autoClear = true;
-    const mapping = renderer.toneMapping;
-    const exposure = renderer.toneMappingExposure;
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = zones.dusk ? 0.72 : 0.62;
-    renderer.setClearColor(zones.dusk ? '#2a2040' : '#8ec8ea', 1);
+    renderer.setClearColor(zones.dusk ? '#1c1038' : '#b9e2ff', 1);
     renderer.clear(true, true, true);
     renderer.render(outdoorScene, cam);
-    renderer.toneMapping = mapping;
-    renderer.toneMappingExposure = exposure;
   }
 
   paintBoard();
@@ -488,6 +542,7 @@ function hoursLeft(until) {
     get scene() { return outdoorScene; },
     get camera() { return cam; },
     tiles() { return street.shown(); },
+    get dressed() { return street.dressed; },
     update,
     fit,
     render,

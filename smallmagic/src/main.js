@@ -1551,7 +1551,8 @@ function tickStep(dt, draw) {
   if (draw && (!q.has('fast') || forceDraw)) {
     if (outdoor.open) {
       outdoor.fit();
-      outdoor.render();
+      if (post.anime) post.render(outdoor.scene, outdoor.camera, null, SUN);
+      else outdoor.render();
     }
     else if (renderer.xr.isPresenting) renderer.render(scene, camera);
     else post.render(scene, camera, hideStaff ? null : staff, SUN);

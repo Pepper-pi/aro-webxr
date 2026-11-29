@@ -62,3 +62,7 @@ The outdoor walk no longer shows the street-map picture. Each tile is sorted int
 ## Block 58
 
 The prom is built from a small OpenStreetMap extract, not from the raster picture. The ground is grass. The beach is sand. The ocean uses the same water as Long Lake. Streets and the promenade are cobble ribbons on the real lines, with lanterns and trees. Buildings use the real footprints, one or two storeys, with a pitched roof and a warm window strip that brightens at dusk. The beacons are small crystals with a parchment tag that shows only up close. Low and a phone use fewer houses, trees, and lanterns, and the composer stays off. The OpenStreetMap credit stays. A public launch needs our own vector source.
+
+## Block 59
+
+The prom still uses the OpenStreetMap extract for where things stand. The houses, trees, lanterns, roads, benches, fences, and stalls are pieces from Kenney's Fantasy Town Kit (CC0). The sky uses the meadow's colours and sun. A public launch still needs our own vector source.
