@@ -66,8 +66,8 @@ function labelSprite(text) {
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
   const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false }));
-  sprite.scale.set(9.5, 2.35, 1);
-  sprite.position.y = 3.2;
+  sprite.scale.set(5.2, 1.3, 1);
+  sprite.position.y = 4.4;
   sprite.userData.canvas = canvas;
   sprite.userData.tex = tex;
   sprite.userData.last = '';
@@ -80,12 +80,17 @@ function paintLabel(sprite, text) {
   const canvas = sprite.userData.canvas;
   const g = canvas.getContext('2d');
   g.clearRect(0, 0, canvas.width, canvas.height);
-  g.fillStyle = 'rgba(20, 16, 28, 0.78)';
-  g.fillRect(16, 24, 480, 80);
-  g.fillStyle = '#fff6dc';
-  g.font = 'bold 36px Georgia, serif';
+  g.fillStyle = '#fff4df';
+  g.beginPath();
+  g.roundRect(28, 28, 456, 76, 22);
+  g.fill();
+  g.strokeStyle = '#c4a574';
+  g.lineWidth = 6;
+  g.stroke();
+  g.fillStyle = '#3a2a18';
+  g.font = 'bold 34px Georgia, serif';
   g.textAlign = 'center';
-  g.fillText(text, 256, 76);
+  g.fillText(text, 256, 78);
   sprite.userData.tex.needsUpdate = true;
 }
 
@@ -94,23 +99,33 @@ function beacon(tier) {
   const scale = tier === 3 ? 2.05 : tier === 2 ? 1.45 : 1;
   const height = tier === 3 ? 6.4 : tier === 2 ? 4.1 : 2.4;
   const color = tier === 3 ? '#f0d060' : tier === 2 ? '#d7a15a' : '#7dcc6a';
-  const stem = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.08 * scale, 0.16 * scale, height, 8),
-    new THREE.MeshBasicMaterial({ color: '#f4efe4' }),
+  const plinth = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.7 * scale, 0.86 * scale, 0.28, 8),
+    new THREE.MeshBasicMaterial({ color: '#cbb892' }),
   );
-  stem.position.y = height * 0.5;
+  plinth.position.y = 0.14;
+  const stem = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.07 * scale, 0.12 * scale, height, 8),
+    new THREE.MeshBasicMaterial({ color: '#6b4a30' }),
+  );
+  stem.position.y = height * 0.5 + 0.2;
   const bulb = new THREE.Mesh(
-    new THREE.SphereGeometry(0.42 * scale, 16, 12),
+    new THREE.SphereGeometry(0.34 * scale, 12, 10),
     new THREE.MeshBasicMaterial({ color }),
   );
-  bulb.position.y = height + 0.2;
+  bulb.position.y = height + 0.35;
+  const cap = new THREE.Mesh(
+    new THREE.ConeGeometry(0.28 * scale, 0.42 * scale, 8),
+    new THREE.MeshBasicMaterial({ color: '#8d4a3a' }),
+  );
+  cap.position.y = height + 0.72 * scale;
   const ring = new THREE.Mesh(
-    new THREE.TorusGeometry(0.72 * scale, 0.045 * scale, 8, 20),
-    new THREE.MeshBasicMaterial({ color: tier === 3 ? '#9ee7ff' : '#fff6dc' }),
+    new THREE.TorusGeometry(0.78 * scale, 0.05 * scale, 8, 24),
+    new THREE.MeshBasicMaterial({ color: tier === 3 ? '#f0d060' : '#fff6dc' }),
   );
   ring.rotation.x = Math.PI / 2;
-  ring.position.y = 0.15;
-  g.add(stem, bulb, ring);
+  ring.position.y = 0.32;
+  g.add(plinth, stem, bulb, cap, ring);
   return g;
 }
 function cacheMesh(kind) {
@@ -135,21 +150,21 @@ function cacheMesh(kind) {
 export function createOutdoor(scene, renderer, zones, hexes, lightOf, phoneHint = false) {
   const outdoorScene = new THREE.Scene();
   const cam = new THREE.PerspectiveCamera(58, 1, 0.1, 800);
-  cam.rotation.set(-0.04, 0.5, 0);
+  cam.rotation.set(-0.22, 0.15, 0);
   outdoorScene.add(cam);
   const promSky = makeSky(160);
   cam.add(promSky);
   const mat = new THREE.Mesh(
     new THREE.CircleGeometry(90, 28),
-    new THREE.MeshBasicMaterial({ color: '#e4d2a4' }),
+    new THREE.MeshBasicMaterial({ color: '#7ea86a' }),
   );
   mat.rotation.x = -Math.PI / 2;
-  mat.position.y = -0.2;
+  mat.position.y = -0.45;
   outdoorScene.add(mat);
   const street = createStreet(!!phoneHint);
   outdoorScene.add(street.map);
-  const sea = makeWater(200, 460, false);
-  sea.position.set(-78, -1.05, 0);
+  const sea = makeWater(phoneHint ? 700 : 1600, phoneHint ? 700 : 1600, !!phoneHint);
+  sea.position.y = -0.16;
   outdoorScene.add(sea);
 
   const locar = new LocAR(outdoorScene, cam, { gpsMinDistance: 0, gpsMinAccuracy: 30 });
@@ -257,7 +272,7 @@ function hoursLeft(until) {
       root.name = spec.id;
       root.add(spec.kind === 'hex' ? beacon(spec.tier) : cacheMesh(spec.kind));
       const sprite = labelSprite(spec.name);
-      if (spec.kind === 'hex') sprite.position.y = (spec.tier === 3 ? 8.2 : spec.tier === 2 ? 5.6 : 3.6);
+      if (spec.kind === 'hex') sprite.position.y = (spec.tier === 3 ? 8.6 : spec.tier === 2 ? 6.2 : 4.6);
       root.add(sprite);
       locar.add(root, at.lon, at.lat, 0);
       nodes.push({ ...spec, ...at, root, sprite, taken: false });
@@ -421,7 +436,7 @@ function hoursLeft(until) {
       cam.position.set(pose.eye[0], pose.eye[1], pose.eye[2]);
       cam.lookAt(pose.at[0], pose.at[1], pose.at[2]);
     } else if (orientation && gpsLive) orientation.update();
-    else cam.rotation.set(-0.04, 0.5, 0);
+    else cam.rotation.set(-0.22, 0.15, 0);
     const mood = zones.dusk ? 'dusk' : 'day';
     paintSky(promSky, mood);
     paintWater(sea, mood);

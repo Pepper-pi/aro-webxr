@@ -54,3 +54,7 @@ The practice props are built in code: a planked crate with iron bands, a glazed 
 ## Block 56
 
 `geo-three` 0.1.15 (MIT, Tentone) lays map tiles under the outdoor walk. The pictures are the standard OpenStreetMap map from `tile.openstreetmap.org`, fetched for the ground under the camera and not stored here. A paint pass turns them toward cobble, moss, and sand, so the prom reads as part of the meadow rather than a raw street map. Low and a phone stop at a coarser zoom and use a lighter wash. The credit stays on screen. The composer stays off on Low and a phone. A headless pass of the meadow, Long Lake in day and dusk, the canal, the sky deck, the home hub, Simulate Walk, and the desktop prom still raises no page errors.
+
+## Block 57
+
+The outdoor walk no longer shows the street-map picture. Each tile is sorted into water, park, sand, road, and building, and the names and icons are left out. Grass, flowers, cobble, and sand are drawn from that mask. Water uses the same three.js water as Long Lake, seen through the holes. Building shapes become small cottages with roofs, and a few trees and lanterns stand by the paths. Low and a phone use a coarser mask, fewer cottages, and no composer. The OpenStreetMap credit stays on screen. These community tiles are only for this preview. A public launch needs our own tile server or a vector source.
