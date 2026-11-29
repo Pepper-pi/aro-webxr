@@ -186,13 +186,15 @@
       #menubtn { top: max(12px, env(safe-area-inset-top)); right: max(12px, env(safe-area-inset-right)); padding: 10px 16px; }
       #back { top: auto; left: 50%; right: auto; bottom: max(24px, calc(env(safe-area-inset-bottom) + 12px)); transform: translateX(-50%); min-width: 132px; min-height: 48px; padding: 12px 22px; z-index: 12; font-size: 18px; }
       #reel { right: max(108px, calc(env(safe-area-inset-right) + 108px)); bottom: calc(max(22px, env(safe-area-inset-bottom)) + 96px); width: 76px; height: 76px; border-radius: 50%; font-size: 16px; }
-      #fish, #dusk, #chase, #ar { pointer-events: auto; position: fixed; z-index: 7; border-radius: 999px; border: 2px solid rgba(241, 217, 164, 0.7); background: rgba(20, 12, 36, 0.55); color: #f6ead0; font: 13px/1.1 Georgia, serif; letter-spacing: 0.06em; text-transform: uppercase; }
+      #fish, #dusk, #chase, #ar, #luxor { pointer-events: auto; position: fixed; z-index: 7; border-radius: 999px; border: 2px solid rgba(241, 217, 164, 0.7); background: rgba(20, 12, 36, 0.55); color: #f6ead0; font: 13px/1.1 Georgia, serif; letter-spacing: 0.06em; text-transform: uppercase; }
       #fish { left: 50%; right: auto; bottom: calc(max(22px, env(safe-area-inset-bottom)) + 118px); transform: translateX(-50%); width: 148px; height: 64px; font-size: 22px; background: rgba(20, 12, 28, 0.88); box-shadow: 0 0 18px rgba(255, 214, 120, 0.85); }
       #honeyPill { position: fixed; left: 50%; bottom: calc(max(22px, env(safe-area-inset-bottom)) + 190px); transform: translateX(-50%); z-index: 8; padding: 4px 10px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, 0.72); background: rgba(236, 242, 248, 0.72); color: #1c2430; font: 12px Georgia, serif; backdrop-filter: blur(10px); pointer-events: none; }
       #honeyPill[hidden] { display: none; }
       #fishcue { position: fixed; left: 50%; bottom: calc(max(22px, env(safe-area-inset-bottom)) + 190px); transform: translateX(-50%); z-index: 7; pointer-events: none; color: #fff6dc; font: 22px/1.2 Georgia, serif; letter-spacing: 0.08em; text-transform: uppercase; text-shadow: 0 0 8px #000, 0 2px 0 #1a1008; }
-      #dusk, #chase, #ar { top: calc(max(12px, env(safe-area-inset-top)) + 46px); right: max(12px, env(safe-area-inset-right)); padding: 8px 12px; }
-      #ar { right: auto; left: max(12px, env(safe-area-inset-left)); }
+      #dusk, #chase, #ar, #luxor { top: calc(max(12px, env(safe-area-inset-top)) + 46px); right: max(12px, env(safe-area-inset-right)); padding: 8px 12px; }
+      #ar, #luxor { right: auto; left: max(12px, env(safe-area-inset-left)); }
+      #luxor { top: calc(max(12px, env(safe-area-inset-top)) + 92px); }
+      #luxor.on { background: rgba(241, 217, 164, 0.55); color: #1c1408; }
       #wildBar { position: fixed; left: max(12px, env(safe-area-inset-left)); bottom: max(16px, env(safe-area-inset-bottom)); z-index: 8; display: flex; flex-wrap: wrap; gap: 8px; max-width: min(440px, 92vw); }
       #wildBar[hidden] { display: none; }
       #wildBar button { pointer-events: auto; min-height: 36px; padding: 6px 12px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, 0.78); background: rgba(236, 242, 248, 0.84); color: #1c2430; font: 14px Georgia, serif; }
@@ -624,6 +626,7 @@
               <p><b>Sky lantern · L</b> Sends a glowing paper lantern up at Long Lake and the Lantern Canal.</p>
               <p><b>Starseed worlds</b> Turn the sky-deck helm, or the Starseed pill, for Lantern Canal, Mossy Ruin Glade, or Steampunk Sky Port.</p>
               <p><b>Familiars</b> Lantern Moth, Paper Crane, or Dew Wisp. Choose one under Menu, then Look. None sends it away.</p>
+              <p><b>Luxor</b> Places Pepper, clothed, about a step in front of you. Tap her and she greets you. Tap Luxor again and she leaves. On a phone she uses the lighter sample. The sample is not public domain.</p>
               <p><b>Ambient sound</b> Off until you ask. Settings, then Audio, turns on the hearth, the water, the rain, or the deck breeze.</p>
               <p><b>Bestiary and command board</b> A fight writes a discovery. The board changes with the time of day and with lantern rain.</p>
               <p><b>Wayfinder</b> On the meadow, tap a name on the top strip to hold that direction.</p>
@@ -864,6 +867,7 @@
     <button id="eve" type="button" hidden>Evening</button>
     <button id="dusk" type="button">Dusk</button>
     <button id="ar" type="button">AR</button>
+    <button id="luxor" type="button" aria-pressed="false">Luxor</button>
     <button id="arRecenter" type="button" hidden>Recenter</button>
     <div id="arGrade"></div>
     <div id="wanderBar" hidden><span id="wanderSteps">0 m</span><button id="wanderMute" type="button">Soft</button><button id="wanderJournal" type="button">Journal</button></div>

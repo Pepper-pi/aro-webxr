@@ -70,3 +70,7 @@ The prom still uses the OpenStreetMap extract for where things stand. The houses
 ## Block 60
 
 The outdoor town is parked behind `?town=1`. Without that flag the walk is the sand disc and locar markers from before Block 56. See `docs/PARKED_OUTDOOR_TOWN.md`.
+
+## Luxor
+
+A Luxor button places Pepper, the clothed AvatarSample A, about 1.5 m in front of the camera. A phone or Low uses the lighter file. She is not labeled CC0. Idle and greet are the existing Quaternius clips.

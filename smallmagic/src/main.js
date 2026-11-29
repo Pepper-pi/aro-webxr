@@ -10,6 +10,7 @@ import { createWorld } from './meadow/world.js';
 import { createStaff } from './staff.js';
 import { createCastDisc } from './castdisc.js';
 import { createAR } from './ar.js';
+import { createLuxor } from './luxor.js';
 import { createWander } from './wander.js';
 import { createLiving } from './living.js';
 import { createFolk } from './folk.js';
@@ -149,6 +150,7 @@ wayRing.name = 'way-ring';
 scene.add(wayRing);
 let wayPick = null;
 const ar = createAR(scene, camera, world, zones);
+const luxor = createLuxor(scene, camera, renderer, ar, () => phone || settings.gfx === 'low');
 const appeal = createAppeal(scene, world);
 const mind = createMind();
 if (phone) { appeal.quality = 0; post.grade = 0; }
@@ -235,6 +237,15 @@ document.getElementById('ar')?.addEventListener('pointerup', (e) => {
   if (next) wander.askMotion();
   ar.set(next, walker, renderer);
   if (ar.on) import('./handtrack.js').then((m) => m.startHandTrack(() => {})).catch(() => {});
+  e.preventDefault();
+  e.stopPropagation();
+});
+document.getElementById('luxor')?.addEventListener('pointerup', (e) => {
+  const next = !luxor.on;
+  if (next && typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+    DeviceOrientationEvent.requestPermission().catch(() => 'denied');
+  }
+  luxor.set(next, walker);
   e.preventDefault();
   e.stopPropagation();
 });
@@ -1283,13 +1294,13 @@ function tickStep(dt, draw) {
   chaseDist += ((wantChase ? wantDist : 0) - chaseDist) * Math.min(1, dt * 3.2);
   const chasing = mapFollow || chaseDist > 0.45;
   const inCity = zones.name === 'block' || zones.name === 'ruin';
-  const hiLook = settings.gfx !== 'low' && !phone && !ar.on;
+  const hiLook = settings.gfx !== 'low' && !phone && (!ar.on || luxor.on);
   post.anime = hiLook;
   post.bloom = hiLook && !post.anime && (inCity || zones.name === 'meadow' || zones.name === 'hub');
-  post.direct = !!(phone && ar.on);
+  post.direct = !!(phone && ar.on) && !luxor.on;
   post.bloomStrength = inCity ? 0.48 : zones.name === 'hub' ? 0.035 : 0.16;
   post.bloomThreshold = inCity ? 0.9 : zones.name === 'hub' ? 1.45 : 0.7;
-  post.expose = inHub ? 0.84 : 1;
+  post.expose = luxor.on ? 0.78 : (inHub ? 0.84 : 1);
   if (zones.atLake && !lakeWide) { settings.viewBack = true; lakeWide = true; chaseLabel(); }
   if (!zones.atLake) lakeWide = false;
   if (xrLive) { /* the viewer pose is the camera */ }
@@ -1399,7 +1410,7 @@ function tickStep(dt, draw) {
   const armCharge = (discCharge || spells?.cast?.holding) ? Math.max(0.14, spells?.cast?.charge || 0) : 0;
   const handDisc = !!(ar.on || settings.hands);
   if (spells) spells.placeAr = !!ar.on;
-  castDisc?.update(dt, wheel && !free, spells?.selected ?? 0, walker, camera, armCharge, !chasing && !free, wristPoint(), ar.on, handDisc);
+  castDisc?.update(dt, wheel && !free && !luxor.on, spells?.selected ?? 0, walker, camera, armCharge, !chasing && !free, wristPoint(), ar.on, handDisc);
   const acts = document.getElementById('discActs');
   if (acts) {
     const showActs = !playtest && phone && !!(wheel && castDisc?.ready && !handDisc);
@@ -1423,6 +1434,7 @@ function tickStep(dt, draw) {
     spells.floorY = ar.on ? ar.floorY : null;
   }
   ar.update(dt, walker, camera, { twister, spells, living });
+  luxor.update(dt);
   wander.update(dt, walker, camera, ar.on);
   if (folk.root) folk.root.visible = zones.name === 'meadow';
   if (zones.name === 'meadow') {
@@ -1593,7 +1605,7 @@ if (ambienceBtn) {
   paintAmb();
   ambienceBtn.addEventListener('pointerup', (e) => { ambience.set(!ambience.on); paintAmb(); e.preventDefault(); e.stopPropagation(); });
 }
-const lab = window.lab = { castDisc, discOn: () => discOn, quest, ar, wander, living, street, duel, appeal, mind, hexes, hub, ranger, warden, alchemist, avatar, playtest, familiar, setPostcard, savePostcard, outdoor, house, smash,
+const lab = window.lab = { castDisc, discOn: () => discOn, quest, ar, luxor, wander, living, street, duel, appeal, mind, hexes, hub, ranger, warden, alchemist, avatar, playtest, familiar, setPostcard, savePostcard, outdoor, house, smash,
   THREE, camera, input, post, renderer, scene, timings, world, walker, clock, air, fx, fire, flames, spells, ruin, blast, hole, twister, zones, settings, arms, blade, gun, summoner, tune: TUNE, way: world.way, heightAt: world.ground, ground: world.ground, counts: world.counts,
   player: walker,
   follow: { get yaw() { return walker.yaw; }, set yaw(v) { walker.yaw = v; }, get pitch() { return walker.pitch; }, set pitch(v) { walker.pitch = v; }, want: 0, distance: 0, pivot: new THREE.Vector3() },

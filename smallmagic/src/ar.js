@@ -972,6 +972,6 @@ export function createAR(scene, camera, world, zones) {
     get squeezeHeld() { return squeezeHeld; },
     cue,
     get seated() { return seated; },
-    viewName, sample: sampleFrame, seat, unseat, recenter,
+    viewName, sample: sampleFrame, seat, unseat, recenter, hitPoint,
   };
 }
