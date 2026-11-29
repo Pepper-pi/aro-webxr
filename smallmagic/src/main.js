@@ -184,7 +184,7 @@ const hub = createHub({
 zones.onTea = (id) => hub.shareTea(id);
 zones.onLand = () => { const shore = hexes.at(walker.feet.x, walker.feet.z); hexes.grant(shore?.id || 'shore', shore ? 16 : 8); };
 zones.seatHexes(hexes.list);
-const outdoor = createOutdoor(scene, renderer, zones, hexes);
+const outdoor = createOutdoor(scene, renderer, zones, hexes, () => settings.gfx === 'low' || phone, phone);
 const smash = createSmash({ scene, world, phone, gain: (n) => outdoor.gain(n) });
 const house = createHouse(scene, outdoor, smash);
 smash.bind(house);

@@ -30,6 +30,8 @@ Code MIT (`LICENSE`). The world is drawn by code in `src/`: there are no models,
 | Anime post | `EffectComposer`, `OutlinePass`, `UnrealBloomPass`, `SMAAPass`, `OutputPass` | three.js, MIT. Already in the three package. No new dependency. High and desktop only. |
 | Prop physics | `cannon-es` 0.20.0 | Stefan Hedman and contributors, MIT. Used for crates, pots, lanterns, the practice dummy, and a few hearth pieces. Not the whole map. |
 | Fractures | `@dgreenheck/three-pinata` 2.0.1 | Daniel Greenheck, MIT (`lib/LICENSE`). Crates, pottery, the practice dummy, and practice lanterns only. Characters are not fractured. |
+| Outdoor street tiles | `geo-three` 0.1.15 | Tentone, MIT, Copyright (c) 2020 Tentone. https://github.com/tentone/geo-three . The library only. Tile pictures are not in the repo. |
+| Those tile pictures | `https://tile.openstreetmap.org/{z}/{x}/{y}.png` | OpenStreetMap standard map, fetched while you walk. © OpenStreetMap contributors, https://www.openstreetmap.org/copyright . Map data ODbL. Not a satellite, not Google, not Mapbox, not MapTiler. Shown with that credit on the walk. Cached by the browser. Not vendored. |
 | Hearth idle, talk, greet, nod | `public/hearth/motion/Idle_Loop.vrma`, `Idle_Talking_Loop.vrma`, `Interact.vrma`, `Yes.vrma` | Quaternius Universal Animation Library, CC0, as `.vrma` in Sanami's open-vrma set (`quaternius/ual1` for the first three, `quaternius/ual2` for `Yes.vrma`, https://huggingface.co/datasets/Sanami/open-vrma). Not Mixamo. Not CMU. |
 | Recordings laid over it in the published game | not in the repo | Sonniss GDC Game Audio Bundles, their own licence; see `MISSING_ASSETS.md` |
 

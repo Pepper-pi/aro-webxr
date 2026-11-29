@@ -201,6 +201,9 @@
       #wildWallet[hidden] { display: none; }
       #wildRead { position: fixed; left: 50%; top: max(12px, env(safe-area-inset-top)); transform: translateX(-50%); z-index: 8; padding: 6px 12px; border-radius: 999px; background: rgba(20, 12, 28, 0.55); color: #fff6dc; font: 14px Georgia, serif; pointer-events: none; }
       #wildRead[hidden] { display: none; }
+      #wildCredit { position: fixed; right: max(10px, env(safe-area-inset-right)); bottom: max(10px, env(safe-area-inset-bottom)); z-index: 8; max-width: min(280px, 70vw); padding: 4px 8px; border-radius: 8px; background: rgba(255, 250, 240, 0.9); color: #1c2430; font: 12px/1.35 Georgia, serif; }
+      #wildCredit[hidden] { display: none; }
+      #wildCredit a { color: #1c2430; }
       #wildTag { position: fixed; left: 50%; bottom: 18%; transform: translateX(-50%); z-index: 9; min-height: 44px; padding: 8px 16px; border-radius: 999px; border: 2px solid #f1d9a4; background: rgba(20, 12, 28, 0.86); color: #fff6dc; font: 16px Georgia, serif; }
       #wildTag[hidden] { display: none; }
       #wildBoard { position: fixed; left: max(12px, env(safe-area-inset-left)); top: 148px; z-index: 8; width: min(280px, 86vw); padding: 10px 12px; border-radius: 16px; background: rgba(236, 242, 248, 0.9); color: #1c2430; border: 1px solid rgba(255, 255, 255, 0.8); font: 14px/1.35 Georgia, serif; }
@@ -473,6 +476,7 @@
     <div id="hp">HP 100</div>
     <div id="wildWallet" hidden>0 coins · 0 timber · 0 shards</div>
     <div id="wildRead" hidden>Seaside Prom</div>
+    <p id="wildCredit" hidden><a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a> · <a href="https://www.openstreetmap.org/fixthemap">Report a map issue</a></p>
     <div id="wildBar" hidden>
       <button id="wildGps" type="button">Enable Outdoor GPS</button>
       <button id="wildWalk" type="button">Simulate Walk</button>

@@ -50,3 +50,7 @@ The cel rim on High is a dark ink line from the official outline pass, thick eno
 ## Block 55
 
 The practice props are built in code: a planked crate with iron bands, a glazed clay pot with a lip, a straw dummy with a burlap head and a crossbar, and a glass lantern. The break still uses three-pinata, and the cut faces stay a lighter wood or clay. A hit holds the clock for about 60 ms, kicks the camera, and throws dust and splinters. Fire breaks add a short warm flash. Thrown props leave a short trail and puff when they land. Low and a phone keep fewer pieces and a smaller dust puff. The composer stays off there. A headless pass of the meadow, Long Lake in day and dusk, the canal, the sky deck, the home hub, and Simulate Walk still raises no page errors.
+
+## Block 56
+
+`geo-three` 0.1.15 (MIT, Tentone) lays map tiles under the outdoor walk. The pictures are the standard OpenStreetMap map from `tile.openstreetmap.org`, fetched for the ground under the camera and not stored here. A paint pass turns them toward cobble, moss, and sand, so the prom reads as part of the meadow rather than a raw street map. Low and a phone stop at a coarser zoom and use a lighter wash. The credit stays on screen. The composer stays off on Low and a phone. A headless pass of the meadow, Long Lake in day and dusk, the canal, the sky deck, the home hub, Simulate Walk, and the desktop prom still raises no page errors.

@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { flowWater, makeSky, makeWater, paintSky, paintWater } from './atmosphere.js';
 import { DeviceOrientationControls, LocAR } from 'locar';
 import { distance } from '@turf/distance';
+import { createStreet } from './street.js';
 
 const KEY = 'aro-wild';
 const WINDOW = 72 * 60 * 60 * 1000;
@@ -131,20 +132,22 @@ function cacheMesh(kind) {
   return g;
 }
 
-export function createOutdoor(scene, renderer, zones, hexes) {
+export function createOutdoor(scene, renderer, zones, hexes, lightOf, phoneHint = false) {
   const outdoorScene = new THREE.Scene();
   const cam = new THREE.PerspectiveCamera(58, 1, 0.1, 800);
   cam.rotation.set(-0.04, 0.5, 0);
   outdoorScene.add(cam);
   const promSky = makeSky(160);
   cam.add(promSky);
-  const ground = new THREE.Mesh(
-    new THREE.CircleGeometry(16, 28),
+  const mat = new THREE.Mesh(
+    new THREE.CircleGeometry(90, 28),
     new THREE.MeshBasicMaterial({ color: '#e4d2a4' }),
   );
-  ground.rotation.x = -Math.PI / 2;
-  ground.position.y = -1.35;
-  cam.add(ground);
+  mat.rotation.x = -Math.PI / 2;
+  mat.position.y = -0.2;
+  outdoorScene.add(mat);
+  const street = createStreet(!!phoneHint);
+  outdoorScene.add(street.map);
   const sea = makeWater(200, 460, false);
   sea.position.set(-78, -1.05, 0);
   outdoorScene.add(sea);
@@ -174,6 +177,7 @@ export function createOutdoor(scene, renderer, zones, hexes) {
   let spawned = false;
   const nodes = [];
   let tagTarget = null;
+  let pose = null;
 
   const bar = document.getElementById('wildBar');
   const gpsBtn = document.getElementById('wildGps');
@@ -184,6 +188,7 @@ export function createOutdoor(scene, renderer, zones, hexes) {
   const readEl = document.getElementById('wildRead');
   const board = document.getElementById('wildBoard');
   const queue = document.getElementById('wildQueue');
+  const credit = document.getElementById('wildCredit');
 
   function toast(text) {
     const el = document.getElementById('toast');
@@ -232,6 +237,7 @@ function hoursLeft(until) {
     }
     if (gpsBtn) gpsBtn.classList.toggle('on', gpsLive);
     if (readEl) readEl.hidden = !open;
+    if (credit) credit.hidden = !open;
     if (walletEl) walletEl.hidden = !(hub || open);
     if (board) board.hidden = !hub;
     if (tagBtn) tagBtn.hidden = !(open && tagTarget);
@@ -388,6 +394,7 @@ function hoursLeft(until) {
 
   locar.on('gpsupdate', (ev) => {
     here = { lon: ev.position.coords.longitude, lat: ev.position.coords.latitude };
+    street.seat(here.lon, here.lat);
     if (gpsLive && readEl && open) {
       readEl.textContent = `Outdoor GPS · ${here.lat.toFixed(4)}, ${here.lon.toFixed(4)}`;
     }
@@ -396,6 +403,8 @@ function hoursLeft(until) {
   function update(dt, move) {
     paintChrome();
     if (!open) return;
+    street.light = !!(lightOf && lightOf());
+    street.grade();
     if (walking) {
       let step = 1.15 * dt;
       const push = move || { x: 0, y: 0 };
@@ -408,7 +417,10 @@ function hoursLeft(until) {
       locar.fakeGps(at.lon, at.lat, 4, 8);
       if (readEl) readEl.textContent = `Simulate Walk · Seaside Prom · ${Math.round(walked)} m`;
     }
-    if (orientation && gpsLive) orientation.update();
+    if (pose) {
+      cam.position.set(pose.eye[0], pose.eye[1], pose.eye[2]);
+      cam.lookAt(pose.at[0], pose.at[1], pose.at[2]);
+    } else if (orientation && gpsLive) orientation.update();
     else cam.rotation.set(-0.04, 0.5, 0);
     const mood = zones.dusk ? 'dusk' : 'day';
     paintSky(promSky, mood);
@@ -459,10 +471,12 @@ function hoursLeft(until) {
     get wallet() { return wallet; },
     get scene() { return outdoorScene; },
     get camera() { return cam; },
+    tiles() { return street.shown(); },
     update,
     fit,
     render,
     simulate,
+    look(eye, at) { pose = eye && at ? { eye, at } : null; },
     enableGps,
     close,
     tag,
