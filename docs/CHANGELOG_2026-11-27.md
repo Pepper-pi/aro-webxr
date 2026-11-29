@@ -66,3 +66,7 @@ The prom is built from a small OpenStreetMap extract, not from the raster pictur
 ## Block 59
 
 The prom still uses the OpenStreetMap extract for where things stand. The houses, trees, lanterns, roads, benches, fences, and stalls are pieces from Kenney's Fantasy Town Kit (CC0). The sky uses the meadow's colours and sun. A public launch still needs our own vector source.
+
+## Block 60
+
+The outdoor town is parked behind `?town=1`. Without that flag the walk is the sand disc and locar markers from before Block 56. See `docs/PARKED_OUTDOOR_TOWN.md`.

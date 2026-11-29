@@ -2,8 +2,10 @@
 // Real GPS and device tilt start only from the Enable Outdoor GPS tap, so a phone
 // does not ask on load. Simulate Walk uses locar.fakeGps along the Seaside prom.
 import * as THREE from 'three';
-import { flowWater, paintWater } from './atmosphere.js';
+import { flowWater, makeSky, makeWater, paintSky, paintWater } from './atmosphere.js';
 import { SUN } from './air.js';
+
+const townOn = typeof location !== 'undefined' && new URLSearchParams(location.search).get('town') === '1';
 import { DeviceOrientationControls, LocAR } from 'locar';
 import { distance } from '@turf/distance';
 import { createStreet } from './street.js';
@@ -67,9 +69,14 @@ function labelSprite(text) {
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
   const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false }));
-  sprite.scale.set(2.2, 0.55, 1);
-  sprite.position.y = 1.55;
-  sprite.visible = false;
+  if (townOn) {
+    sprite.scale.set(2.2, 0.55, 1);
+    sprite.position.y = 1.55;
+    sprite.visible = false;
+  } else {
+    sprite.scale.set(9.5, 2.35, 1);
+    sprite.position.y = 3.2;
+  }
   sprite.userData.canvas = canvas;
   sprite.userData.tex = tex;
   sprite.userData.last = '';
@@ -82,27 +89,56 @@ function paintLabel(sprite, text) {
   const canvas = sprite.userData.canvas;
   const g = canvas.getContext('2d');
   g.clearRect(0, 0, canvas.width, canvas.height);
-  g.fillStyle = '#fff4df';
-  g.beginPath();
-  g.roundRect(28, 28, 456, 76, 22);
-  g.fill();
-  g.strokeStyle = '#c4a574';
-  g.lineWidth = 6;
-  g.stroke();
-  g.fillStyle = '#3a2a18';
-  g.font = 'bold 34px Georgia, serif';
+  if (townOn) {
+    g.fillStyle = '#fff4df';
+    g.beginPath();
+    g.roundRect(28, 28, 456, 76, 22);
+    g.fill();
+    g.strokeStyle = '#c4a574';
+    g.lineWidth = 6;
+    g.stroke();
+    g.fillStyle = '#3a2a18';
+  } else {
+    g.fillStyle = 'rgba(20, 16, 28, 0.78)';
+    g.fillRect(16, 24, 480, 80);
+    g.fillStyle = '#fff6dc';
+  }
+  g.font = 'bold 36px Georgia, serif';
   g.textAlign = 'center';
-  g.fillText(text, 256, 78);
+  g.fillText(text, 256, townOn ? 78 : 76);
   sprite.userData.tex.needsUpdate = true;
 }
 
 function beacon(tier) {
   const g = new THREE.Group();
-  const color = tier === 3 ? '#f0d060' : tier === 2 ? '#e7a15a' : '#7dcc6a';
+  const color = tier === 3 ? '#f0d060' : tier === 2 ? '#d7a15a' : '#7dcc6a';
+  if (!townOn) {
+    const scale = tier === 3 ? 2.05 : tier === 2 ? 1.45 : 1;
+    const height = tier === 3 ? 6.4 : tier === 2 ? 4.1 : 2.4;
+    const stem = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.08 * scale, 0.16 * scale, height, 8),
+      new THREE.MeshBasicMaterial({ color: '#f4efe4' }),
+    );
+    stem.position.y = height * 0.5;
+    const bulb = new THREE.Mesh(
+      new THREE.SphereGeometry(0.42 * scale, 16, 12),
+      new THREE.MeshBasicMaterial({ color }),
+    );
+    bulb.position.y = height + 0.2;
+    const ring = new THREE.Mesh(
+      new THREE.TorusGeometry(0.72 * scale, 0.045 * scale, 8, 20),
+      new THREE.MeshBasicMaterial({ color: tier === 3 ? '#9ee7ff' : '#fff6dc' }),
+    );
+    ring.rotation.x = Math.PI / 2;
+    ring.position.y = 0.15;
+    g.add(stem, bulb, ring);
+    return g;
+  }
+  const colorTown = tier === 3 ? '#f0d060' : tier === 2 ? '#e7a15a' : '#7dcc6a';
   const size = tier === 3 ? 0.36 : tier === 2 ? 0.28 : 0.22;
   const crystal = new THREE.Mesh(
     new THREE.OctahedronGeometry(size),
-    new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.92 }),
+    new THREE.MeshBasicMaterial({ color: colorTown, transparent: true, opacity: 0.92 }),
   );
   crystal.position.y = 0.72 + size;
   const ring = new THREE.Mesh(
@@ -196,18 +232,35 @@ function meadowSky() {
 export function createOutdoor(scene, renderer, zones, hexes, lightOf, phoneHint = false) {
   const outdoorScene = new THREE.Scene();
   const cam = new THREE.PerspectiveCamera(58, 1, 0.1, 800);
-  cam.rotation.set(-0.22, 0.15, 0);
+  cam.rotation.set(townOn ? -0.22 : -0.04, townOn ? 0.15 : 0.5, 0);
   outdoorScene.add(cam);
-  const promSky = meadowSky();
+  const promSky = townOn ? meadowSky() : makeSky(160);
   cam.add(promSky);
   outdoorScene.fog = null;
-  const hemi = new THREE.HemisphereLight('#b9e2ff', '#3d6a32', 0.9);
-  const sunLight = new THREE.DirectionalLight('#ffd7a4', 1.25);
-  sunLight.position.copy(SUN).multiplyScalar(30);
-  outdoorScene.add(hemi, sunLight);
-  const street = createStreet(!!phoneHint);
-  outdoorScene.add(street.map);
-  const sea = street.water;
+  let hemi = null;
+  let sunLight = null;
+  let street = null;
+  let sea;
+  if (townOn) {
+    hemi = new THREE.HemisphereLight('#b9e2ff', '#3d6a32', 0.9);
+    sunLight = new THREE.DirectionalLight('#ffd7a4', 1.25);
+    sunLight.position.copy(SUN).multiplyScalar(30);
+    outdoorScene.add(hemi, sunLight);
+    street = createStreet(!!phoneHint);
+    outdoorScene.add(street.map);
+    sea = street.water;
+  } else {
+    const ground = new THREE.Mesh(
+      new THREE.CircleGeometry(16, 28),
+      new THREE.MeshBasicMaterial({ color: '#e4d2a4' }),
+    );
+    ground.rotation.x = -Math.PI / 2;
+    ground.position.y = -1.35;
+    cam.add(ground);
+    sea = makeWater(200, 460, false);
+    sea.position.set(-78, -1.05, 0);
+    outdoorScene.add(sea);
+  }
 
   const locar = new LocAR(outdoorScene, cam, { gpsMinDistance: 0, gpsMinAccuracy: 30 });
   locar.on('gpserror', () => {
@@ -294,7 +347,7 @@ function hoursLeft(until) {
     }
     if (gpsBtn) gpsBtn.classList.toggle('on', gpsLive);
     if (readEl) readEl.hidden = !open;
-    if (credit) credit.hidden = !open;
+    if (credit) credit.hidden = !(open && townOn);
     if (walletEl) walletEl.hidden = !(hub || open);
     if (board) board.hidden = !hub;
     if (tagBtn) tagBtn.hidden = !(open && tagTarget);
@@ -314,7 +367,7 @@ function hoursLeft(until) {
       root.name = spec.id;
       root.add(spec.kind === 'hex' ? beacon(spec.tier) : cacheMesh(spec.kind));
       const sprite = labelSprite(spec.name);
-      if (spec.kind === 'hex') sprite.position.y = spec.tier === 3 ? 1.85 : 1.55;
+      if (spec.kind === 'hex') sprite.position.y = townOn ? (spec.tier === 3 ? 1.85 : 1.55) : (spec.tier === 3 ? 8.2 : spec.tier === 2 ? 5.6 : 3.6);
       root.add(sprite);
       locar.add(root, at.lon, at.lat, 0);
       nodes.push({ ...spec, ...at, root, sprite, taken: false });
@@ -451,7 +504,7 @@ function hoursLeft(until) {
 
   locar.on('gpsupdate', (ev) => {
     here = { lon: ev.position.coords.longitude, lat: ev.position.coords.latitude };
-    street.seat(here.lon, here.lat);
+    if (street) street.seat(here.lon, here.lat);
     if (gpsLive && readEl && open) {
       readEl.textContent = `Outdoor GPS · ${here.lat.toFixed(4)}, ${here.lon.toFixed(4)}`;
     }
@@ -460,8 +513,10 @@ function hoursLeft(until) {
   function update(dt, move) {
     paintChrome();
     if (!open) return;
-    street.light = !!(lightOf && lightOf());
-    street.grade();
+    if (street) {
+      street.light = !!(lightOf && lightOf());
+      street.grade();
+    }
     if (walking) {
       let step = 1.15 * dt;
       const push = move || { x: 0, y: 0 };
@@ -478,18 +533,22 @@ function hoursLeft(until) {
       cam.position.set(pose.eye[0], pose.eye[1], pose.eye[2]);
       cam.lookAt(pose.at[0], pose.at[1], pose.at[2]);
     } else if (orientation && gpsLive) orientation.update();
-    else cam.rotation.set(-0.22, 0.15, 0);
+    else cam.rotation.set(townOn ? -0.22 : -0.04, townOn ? 0.15 : 0.5, 0);
     const mood = zones.dusk ? 'dusk' : 'day';
-    const skyU = promSky.material.uniforms;
-    skyU.uNow.value += dt;
-    skyU.uSun.value.copy(SUN);
-    skyU.uNight.value = zones.dusk ? 1 : 0;
-    skyU.uZenith.value.set(zones.dusk ? '#050814' : '#2f79e6');
-    skyU.uHorizon.value.set(zones.dusk ? '#1c1038' : '#b9e2ff');
-    hemi.intensity = zones.dusk ? 0.35 : 0.9;
-    sunLight.intensity = zones.dusk ? 0.45 : 1.25;
-    sunLight.color.set(zones.dusk ? '#ff8a45' : '#ffd7a4');
-    street.dusk = zones.dusk;
+    if (townOn) {
+      const skyU = promSky.material.uniforms;
+      skyU.uNow.value += dt;
+      skyU.uSun.value.copy(SUN);
+      skyU.uNight.value = zones.dusk ? 1 : 0;
+      skyU.uZenith.value.set(zones.dusk ? '#050814' : '#2f79e6');
+      skyU.uHorizon.value.set(zones.dusk ? '#1c1038' : '#b9e2ff');
+      if (hemi) hemi.intensity = zones.dusk ? 0.35 : 0.9;
+      if (sunLight) {
+        sunLight.intensity = zones.dusk ? 0.45 : 1.25;
+        sunLight.color.set(zones.dusk ? '#ff8a45' : '#ffd7a4');
+      }
+      if (street) street.dusk = zones.dusk;
+    } else paintSky(promSky, mood);
     paintWater(sea, mood);
     if (promSky.material.uniforms.time) promSky.material.uniforms.time.value += dt;
     flowWater(sea, dt);
@@ -500,8 +559,10 @@ function hoursLeft(until) {
       const meters = metersTo(node);
       const near = `${node.name} · ${Math.max(1, Math.round(meters))} m`;
       paintLabel(node.sprite, near);
-      const camD = cam.position.distanceTo(node.root.position);
-      node.sprite.visible = meters < 16 || camD < 9;
+      if (townOn) {
+        const camD = cam.position.distanceTo(node.root.position);
+        node.sprite.visible = meters < 16 || camD < 9;
+      }
       if ((node.kind === 'coin' || node.kind === 'supply') && meters <= COIN_RANGE) collect(node);
       if (node.kind === 'hex' && meters <= TAG_RANGE && meters < nearest && !wallet.tagged.some((item) => item.id === node.id && item.until > Date.now())) {
         nearest = meters;
@@ -528,7 +589,7 @@ function hoursLeft(until) {
     fit();
     renderer.setRenderTarget(null);
     renderer.autoClear = true;
-    renderer.setClearColor(zones.dusk ? '#1c1038' : '#b9e2ff', 1);
+    renderer.setClearColor(townOn ? (zones.dusk ? '#1c1038' : '#b9e2ff') : '#9ec8ea', 1);
     renderer.clear(true, true, true);
     renderer.render(outdoorScene, cam);
   }
@@ -541,8 +602,9 @@ function hoursLeft(until) {
     get wallet() { return wallet; },
     get scene() { return outdoorScene; },
     get camera() { return cam; },
-    tiles() { return street.shown(); },
-    get dressed() { return street.dressed; },
+    tiles() { return street ? street.shown() : 0; },
+    get dressed() { return street ? street.dressed : true; },
+    get town() { return townOn; },
     update,
     fit,
     render,
