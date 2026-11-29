@@ -2,7 +2,7 @@
 // Real GPS and device tilt start only from the Enable Outdoor GPS tap, so a phone
 // does not ask on load. Simulate Walk uses locar.fakeGps along the Seaside prom.
 import * as THREE from 'three';
-import { flowWater, makeSky, makeWater, paintSky, paintWater } from './atmosphere.js';
+import { flowWater, makeSky, paintSky, paintWater } from './atmosphere.js';
 import { DeviceOrientationControls, LocAR } from 'locar';
 import { distance } from '@turf/distance';
 import { createStreet } from './street.js';
@@ -66,8 +66,9 @@ function labelSprite(text) {
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
   const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false }));
-  sprite.scale.set(5.2, 1.3, 1);
-  sprite.position.y = 4.4;
+  sprite.scale.set(2.2, 0.55, 1);
+  sprite.position.y = 1.55;
+  sprite.visible = false;
   sprite.userData.canvas = canvas;
   sprite.userData.tex = tex;
   sprite.userData.last = '';
@@ -96,36 +97,20 @@ function paintLabel(sprite, text) {
 
 function beacon(tier) {
   const g = new THREE.Group();
-  const scale = tier === 3 ? 2.05 : tier === 2 ? 1.45 : 1;
-  const height = tier === 3 ? 6.4 : tier === 2 ? 4.1 : 2.4;
-  const color = tier === 3 ? '#f0d060' : tier === 2 ? '#d7a15a' : '#7dcc6a';
-  const plinth = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.7 * scale, 0.86 * scale, 0.28, 8),
-    new THREE.MeshBasicMaterial({ color: '#cbb892' }),
+  const color = tier === 3 ? '#f0d060' : tier === 2 ? '#e7a15a' : '#7dcc6a';
+  const size = tier === 3 ? 0.36 : tier === 2 ? 0.28 : 0.22;
+  const crystal = new THREE.Mesh(
+    new THREE.OctahedronGeometry(size),
+    new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.92 }),
   );
-  plinth.position.y = 0.14;
-  const stem = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.07 * scale, 0.12 * scale, height, 8),
-    new THREE.MeshBasicMaterial({ color: '#6b4a30' }),
-  );
-  stem.position.y = height * 0.5 + 0.2;
-  const bulb = new THREE.Mesh(
-    new THREE.SphereGeometry(0.34 * scale, 12, 10),
-    new THREE.MeshBasicMaterial({ color }),
-  );
-  bulb.position.y = height + 0.35;
-  const cap = new THREE.Mesh(
-    new THREE.ConeGeometry(0.28 * scale, 0.42 * scale, 8),
-    new THREE.MeshBasicMaterial({ color: '#8d4a3a' }),
-  );
-  cap.position.y = height + 0.72 * scale;
+  crystal.position.y = 0.72 + size;
   const ring = new THREE.Mesh(
-    new THREE.TorusGeometry(0.78 * scale, 0.05 * scale, 8, 24),
-    new THREE.MeshBasicMaterial({ color: tier === 3 ? '#f0d060' : '#fff6dc' }),
+    new THREE.TorusGeometry(0.55 + size, 0.035, 8, 24),
+    new THREE.MeshBasicMaterial({ color: '#fff1c9' }),
   );
   ring.rotation.x = Math.PI / 2;
-  ring.position.y = 0.32;
-  g.add(plinth, stem, bulb, cap, ring);
+  ring.position.y = 0.04;
+  g.add(crystal, ring);
   return g;
 }
 function cacheMesh(kind) {
@@ -152,20 +137,13 @@ export function createOutdoor(scene, renderer, zones, hexes, lightOf, phoneHint 
   const cam = new THREE.PerspectiveCamera(58, 1, 0.1, 800);
   cam.rotation.set(-0.22, 0.15, 0);
   outdoorScene.add(cam);
-  const promSky = makeSky(160);
+  const promSky = makeSky(400);
+  promSky.material.fog = false;
   cam.add(promSky);
-  const mat = new THREE.Mesh(
-    new THREE.CircleGeometry(90, 28),
-    new THREE.MeshBasicMaterial({ color: '#7ea86a' }),
-  );
-  mat.rotation.x = -Math.PI / 2;
-  mat.position.y = -0.45;
-  outdoorScene.add(mat);
+  outdoorScene.fog = new THREE.Fog(phoneHint ? '#b7d8c8' : '#c5e6d4', phoneHint ? 28 : 70, phoneHint ? 110 : 210);
   const street = createStreet(!!phoneHint);
   outdoorScene.add(street.map);
-  const sea = makeWater(phoneHint ? 700 : 1600, phoneHint ? 700 : 1600, !!phoneHint);
-  sea.position.y = -0.16;
-  outdoorScene.add(sea);
+  const sea = street.water;
 
   const locar = new LocAR(outdoorScene, cam, { gpsMinDistance: 0, gpsMinAccuracy: 30 });
   locar.on('gpserror', () => {
@@ -272,7 +250,7 @@ function hoursLeft(until) {
       root.name = spec.id;
       root.add(spec.kind === 'hex' ? beacon(spec.tier) : cacheMesh(spec.kind));
       const sprite = labelSprite(spec.name);
-      if (spec.kind === 'hex') sprite.position.y = (spec.tier === 3 ? 8.6 : spec.tier === 2 ? 6.2 : 4.6);
+      if (spec.kind === 'hex') sprite.position.y = spec.tier === 3 ? 1.85 : 1.55;
       root.add(sprite);
       locar.add(root, at.lon, at.lat, 0);
       nodes.push({ ...spec, ...at, root, sprite, taken: false });
@@ -439,6 +417,19 @@ function hoursLeft(until) {
     else cam.rotation.set(-0.22, 0.15, 0);
     const mood = zones.dusk ? 'dusk' : 'day';
     paintSky(promSky, mood);
+    if (promSky.material.uniforms) {
+      const u = promSky.material.uniforms;
+      if (mood === 'dusk') {
+        u.turbidity.value = 5.5;
+        u.rayleigh.value = 2.4;
+        u.mieCoefficient.value = 0.003;
+      } else {
+        u.turbidity.value = 1.8;
+        u.rayleigh.value = 2.8;
+        u.mieCoefficient.value = 0.0008;
+      }
+    }
+    street.dusk = zones.dusk;
     paintWater(sea, mood);
     if (promSky.material.uniforms.time) promSky.material.uniforms.time.value += dt;
     flowWater(sea, dt);
@@ -449,6 +440,8 @@ function hoursLeft(until) {
       const meters = metersTo(node);
       const near = `${node.name} · ${Math.max(1, Math.round(meters))} m`;
       paintLabel(node.sprite, near);
+      const camD = cam.position.distanceTo(node.root.position);
+      node.sprite.visible = meters < 16 || camD < 9;
       if ((node.kind === 'coin' || node.kind === 'supply') && meters <= COIN_RANGE) collect(node);
       if (node.kind === 'hex' && meters <= TAG_RANGE && meters < nearest && !wallet.tagged.some((item) => item.id === node.id && item.until > Date.now())) {
         nearest = meters;
@@ -474,8 +467,16 @@ function hoursLeft(until) {
   function render() {
     fit();
     renderer.setRenderTarget(null);
-    renderer.setClearColor('#9ec8ea', 1);
+    renderer.autoClear = true;
+    const mapping = renderer.toneMapping;
+    const exposure = renderer.toneMappingExposure;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = zones.dusk ? 0.72 : 0.62;
+    renderer.setClearColor(zones.dusk ? '#2a2040' : '#8ec8ea', 1);
+    renderer.clear(true, true, true);
     renderer.render(outdoorScene, cam);
+    renderer.toneMapping = mapping;
+    renderer.toneMappingExposure = exposure;
   }
 
   paintBoard();

@@ -58,3 +58,7 @@ The practice props are built in code: a planked crate with iron bands, a glazed 
 ## Block 57
 
 The outdoor walk no longer shows the street-map picture. Each tile is sorted into water, park, sand, road, and building, and the names and icons are left out. Grass, flowers, cobble, and sand are drawn from that mask. Water uses the same three.js water as Long Lake, seen through the holes. Building shapes become small cottages with roofs, and a few trees and lanterns stand by the paths. Low and a phone use a coarser mask, fewer cottages, and no composer. The OpenStreetMap credit stays on screen. These community tiles are only for this preview. A public launch needs our own tile server or a vector source.
+
+## Block 58
+
+The prom is built from a small OpenStreetMap extract, not from the raster picture. The ground is grass. The beach is sand. The ocean uses the same water as Long Lake. Streets and the promenade are cobble ribbons on the real lines, with lanterns and trees. Buildings use the real footprints, one or two storeys, with a pitched roof and a warm window strip that brightens at dusk. The beacons are small crystals with a parchment tag that shows only up close. Low and a phone use fewer houses, trees, and lanterns, and the composer stays off. The OpenStreetMap credit stays. A public launch needs our own vector source.

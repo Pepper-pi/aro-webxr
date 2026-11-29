@@ -12,7 +12,7 @@ Code MIT. The world and everything in it is made in code by Patch.
   destruction block (MIT).
 - three.js 0.186.1 (MIT), see `THIRD-PARTY-NOTICES.md`.
 - Thrown props use cannon-es 0.20.0 (MIT, Stefan Hedman). Breakable crates, pots, the practice dummy, and practice lanterns use `@dgreenheck/three-pinata` 2.0.1 (MIT, Daniel Greenheck). Characters are not fractured.
-- The outdoor walk uses geo-three 0.1.15 (MIT, Copyright (c) 2020 Tentone, https://github.com/tentone/geo-three) to request the standard OpenStreetMap map from `https://tile.openstreetmap.org/{z}/{x}/{y}.png`. The picture is not shown and is not stored in this repo. It is only a guide for water, park, sand, road, and building. © OpenStreetMap contributors, https://www.openstreetmap.org/copyright . The data is ODbL. MapTiler, Google, and Mapbox are not used. A public launch needs our own tile server or a vector source.
+- The outdoor walk is drawn from a small OpenStreetMap extract in `src/prom-town.json` (roads, buildings, and the beach around the Seaside prom). © OpenStreetMap contributors, https://www.openstreetmap.org/copyright . The data is ODbL. The picture of the map is not shown. MapTiler, Google, and Mapbox are not used. A public launch needs our own vector source.
 
 ## Sound
 
