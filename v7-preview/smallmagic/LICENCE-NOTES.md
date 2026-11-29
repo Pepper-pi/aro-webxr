@@ -30,6 +30,7 @@ Code MIT (`LICENSE`). The world is drawn by code in `src/`: there are no models,
 | Anime post | `EffectComposer`, `OutlinePass`, `UnrealBloomPass`, `SMAAPass`, `OutputPass` | three.js, MIT. Already in the three package. No new dependency. High and desktop only. |
 | Prop physics | `cannon-es` 0.20.0 | Stefan Hedman and contributors, MIT. Used for crates, pots, lanterns, the practice dummy, and a few hearth pieces. Not the whole map. |
 | Fractures | `@dgreenheck/three-pinata` 2.0.1 | Daniel Greenheck, MIT (`lib/LICENSE`). Crates, pottery, the practice dummy, and practice lanterns only. Characters are not fractured. |
+| Outdoor street layout | `src/prom-town.json` | A small extract of OpenStreetMap ways around the Seaside prom, saved for this preview. © OpenStreetMap contributors, https://www.openstreetmap.org/copyright . ODbL. Roads, buildings, and the beach only. Not a picture. Not Google, not Mapbox, not MapTiler. The credit stays on the walk. A public launch needs our own vector source. This community extract is not a launch dependency. |
 | Hearth idle, talk, greet, nod | `public/hearth/motion/Idle_Loop.vrma`, `Idle_Talking_Loop.vrma`, `Interact.vrma`, `Yes.vrma` | Quaternius Universal Animation Library, CC0, as `.vrma` in Sanami's open-vrma set (`quaternius/ual1` for the first three, `quaternius/ual2` for `Yes.vrma`, https://huggingface.co/datasets/Sanami/open-vrma). Not Mixamo. Not CMU. |
 | Recordings laid over it in the published game | not in the repo | Sonniss GDC Game Audio Bundles, their own licence; see `MISSING_ASSETS.md` |
 
