@@ -1560,6 +1560,7 @@ function tickStep(dt, draw) {
     camera.position.copy(free.position);
     camera.lookAt(free.target);
   }
+  luxor.seal();
   if (draw && (!q.has('fast') || forceDraw)) {
     if (outdoor.open) {
       outdoor.fit();

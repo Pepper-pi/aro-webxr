@@ -44,15 +44,15 @@ function makeTemple() {
   }));
   group.add(sky);
   const glow = new THREE.Mesh(
-    new THREE.CircleGeometry(7.5, 40),
-    new THREE.MeshBasicMaterial({ color: '#c4553a', transparent: true, opacity: 0.28, depthWrite: false }),
+    new THREE.CircleGeometry(16, 48),
+    new THREE.MeshBasicMaterial({ color: '#07060e' }),
   );
   glow.rotation.x = -Math.PI / 2;
   glow.position.y = 0.01;
   group.add(glow);
   const gold = new THREE.Mesh(
-    new THREE.CircleGeometry(2.8, 32),
-    new THREE.MeshBasicMaterial({ color: '#e6c27a', transparent: true, opacity: 0.22, depthWrite: false }),
+    new THREE.RingGeometry(2.4, 2.55, 48),
+    new THREE.MeshBasicMaterial({ color: '#e6c27a', side: THREE.DoubleSide }),
   );
   gold.rotation.x = -Math.PI / 2;
   gold.position.y = 0.02;
@@ -62,7 +62,7 @@ function makeTemple() {
     new THREE.MeshBasicMaterial({ color: '#140810', transparent: true, opacity: 0.86 }),
   );
   pyramid.position.y = 1.55;
-  pyramid.rotation.y = Math.PI / 4;
+  pyramid.rotation.y = -0.6;
   group.add(pyramid);
   const edges = new THREE.LineSegments(
     new THREE.EdgesGeometry(pyramid.geometry),
@@ -128,14 +128,14 @@ export function createLuxor(scene, camera, renderer, ar, lightOf, world) {
   const stage = makeStage();
   const temple = makeTemple();
   scene.add(stage, temple);
+  const gaze = new THREE.Object3D();
+  gaze.name = 'luxor-gaze';
+  scene.add(gaze);
+  const keep = new Set([root, stage, temple, hemi, sun, gaze, camera]);
   const menuEl = document.getElementById('luxorMenu');
   const roomEl = document.getElementById('luxorRoom');
   const roomName = document.getElementById('luxorRoomName');
   let menuOpen = false;
-
-  const gaze = new THREE.Object3D();
-  gaze.name = 'luxor-gaze';
-  scene.add(gaze);
 
   const button = document.getElementById('luxor');
   let vrm = null;
@@ -236,15 +236,26 @@ export function createLuxor(scene, camera, renderer, ar, lightOf, world) {
   }
 
   function place() {
-    camera.getWorldDirection(ahead);
-    ahead.y = 0;
-    if (ahead.lengthSq() < 1e-6) ahead.set(0, 0, -1);
-    ahead.normalize();
+    const yaw = host ? host.yaw : 0;
+    const fx = Math.sin(yaw);
+    const fz = Math.cos(yaw);
+    const feet = host?.feet;
     const hit = ar.xr ? ar.hitPoint(camera) : null;
-    const y = hit ? hit.y : ar.floorY;
-    root.position.set(camera.position.x + ahead.x * STAND, y, camera.position.z + ahead.z * STAND);
+    const y = hit ? hit.y : (feet ? feet.y : ar.floorY);
+    const x = feet ? feet.x : camera.position.x;
+    const z = feet ? feet.z : camera.position.z;
+    root.position.set(x + fx * STAND, y, z + fz * STAND);
     stage.position.copy(root.position);
     placed = true;
+  }
+
+  function frame() {
+    const p = root.position;
+    const yaw = host ? host.yaw : 0;
+    const fx = Math.sin(yaw);
+    const fz = Math.cos(yaw);
+    camera.position.set(p.x - fx * STAND, p.y + 1.55, p.z - fz * STAND);
+    camera.lookAt(p.x, p.y + 1.2, p.z);
   }
 
   function faceUser() {
@@ -351,34 +362,45 @@ export function createLuxor(scene, camera, renderer, ar, lightOf, world) {
     if (event.target.closest('#luxorMenuX')) { showMenu(false); event.preventDefault(); event.stopPropagation(); }
   });
 
+  function seal() {
+    const active = on || menuOpen;
+    for (const child of scene.children) {
+      if (keep.has(child)) continue;
+      if (active) {
+        if (child.visible) {
+          child.userData.luxorHid = true;
+          child.visible = false;
+        }
+      } else if (child.userData.luxorHid) {
+        child.visible = true;
+        child.userData.luxorHid = false;
+      }
+    }
+  }
+
   function update(dt) {
     if ((on || menuOpen) && world?.root) world.root.visible = false;
     if (menuOpen) {
-      camera.position.set(0, 2.1, 7.2);
-      camera.lookAt(0, 1.5, 0);
+      camera.position.set(5.2, 3.5, 8.4);
+      camera.lookAt(0, 1.35, 0);
       if (vrm) {
-        root.position.set(0, 0, 1.6);
+        root.position.set(1.15, 0, 3.1);
         face.set(camera.position.x, 0, camera.position.z);
         vrm.scene.lookAt(face.x, vrm.scene.position.y, face.z);
         vrm.scene.rotateY(Math.PI);
         gaze.position.copy(camera.position);
       }
     } else if (on && vrm) {
-    if (!placed) {
-      if (!aimed && host && !ar.xr) {
-        host.pitch = 0.32;
-        aimed = true;
-        return;
+      if (!placed) place();
+      if (!ar.xr) frame();
+      else {
+        const hit = ar.hitPoint(camera);
+        if (hit) root.position.y = hit.y;
       }
-      place();
+      stage.position.copy(root.position);
+      faceUser();
     }
-    if (ar.xr) {
-      const hit = ar.hitPoint(camera);
-      if (hit) root.position.y = hit.y;
-    }     else root.position.y = ar.floorY;
-    stage.position.copy(root.position);
-    faceUser();
-    }
+    seal();
     if (!vrm || (!on && !menuOpen)) return;
     hemi.visible = true;
     sun.visible = true;
@@ -402,6 +424,6 @@ export function createLuxor(scene, camera, renderer, ar, lightOf, world) {
     get on() { return on; },
     get ready() { return !!vrm; },
     get root() { return root; },
-    set, update, react: reactNow, menu() { showMenu(!menuOpen); }, get menuOpen() { return menuOpen; },
+    set, update, seal, react: reactNow, menu() { showMenu(!menuOpen); }, get menuOpen() { return menuOpen; },
   };
 }
