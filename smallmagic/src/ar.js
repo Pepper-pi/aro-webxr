@@ -224,6 +224,7 @@ export function createAR(scene, camera, world, zones) {
   let wantP = 0;
   let wantR = 0;
   let floorY = 0;
+  let veiled = false;
   let anchored = [];
   let greeted = false;
   let shake = 0;
@@ -807,7 +808,14 @@ export function createAR(scene, camera, world, zones) {
     const fx = Math.sin(yaw);
     const fz = Math.cos(yaw);
     const dusk = duskNow();
-    plate.visible = !xrOn;
+    plate.visible = !xrOn && !veiled;
+    if (veiled) {
+      root.visible = false;
+      floor.visible = false;
+      floorRing.visible = false;
+      reticle.visible = false;
+      rift.visible = false;
+    } else if (on) root.visible = true;
     plate.position.set(walker.feet.x + fx * 7.4, eye - 0.2, walker.feet.z + fz * 7.4);
     plate.lookAt(walker.feet.x, plate.position.y, walker.feet.z);
     plate.rotateZ(-gyro.roll);
@@ -973,5 +981,6 @@ export function createAR(scene, camera, world, zones) {
     cue,
     get seated() { return seated; },
     viewName, sample: sampleFrame, seat, unseat, recenter, hitPoint,
+    veil(next) { veiled = !!next; },
   };
 }

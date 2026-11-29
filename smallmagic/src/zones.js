@@ -1604,7 +1604,12 @@ export function createZones({ scene, world, walker, camera, air, detail = 'high'
     e.preventDefault();
     e.stopPropagation();
   }));
-  document.getElementById('menubtn')?.addEventListener('pointerup', (e) => { if (menu) menu.hidden = false; e.preventDefault(); e.stopPropagation(); });
+  document.getElementById('menubtn')?.addEventListener('pointerup', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (window.lab?.luxor?.menu) { window.lab.luxor.menu(); return; }
+    if (menu) menu.hidden = false;
+  });
   const atlas = document.getElementById('atlas');
   const mapCanvas = document.getElementById('lakemap');
   const mapCtx = mapCanvas?.getContext('2d');

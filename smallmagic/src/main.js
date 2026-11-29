@@ -150,7 +150,7 @@ wayRing.name = 'way-ring';
 scene.add(wayRing);
 let wayPick = null;
 const ar = createAR(scene, camera, world, zones);
-const luxor = createLuxor(scene, camera, renderer, ar, () => phone || settings.gfx === 'low');
+const luxor = createLuxor(scene, camera, renderer, ar, () => phone || settings.gfx === 'low', world);
 const appeal = createAppeal(scene, world);
 const mind = createMind();
 if (phone) { appeal.quality = 0; post.grade = 0; }
