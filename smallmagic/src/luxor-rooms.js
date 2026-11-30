@@ -144,8 +144,15 @@ function chibi(color, name, look = 'dress') {
     upper.position.y = -0.07;
     const fore = new THREE.Mesh(new THREE.CapsuleGeometry(0.026, 0.07, 3, 6), skin);
     fore.position.y = -0.16;
-    const hand = new THREE.Mesh(new THREE.SphereGeometry(0.032, 6, 6), skin);
-    hand.position.y = -0.23;
+    const hand = new THREE.Group();
+    hand.position.y = -0.22;
+    const palm = new THREE.Mesh(new THREE.SphereGeometry(0.03, 6, 5), skin);
+    palm.scale.set(0.8, 1.25, 0.55);
+    const thumb = new THREE.Mesh(new THREE.SphereGeometry(0.014, 5, 4), skin);
+    thumb.scale.set(1, 1.5, 0.75);
+    thumb.position.set(side * -0.022, 0.012, 0.012);
+    thumb.rotation.z = side * 0.6;
+    hand.add(palm, thumb);
     arm.add(upper, fore, hand);
     return arm;
   });
@@ -217,6 +224,7 @@ function bed(blanket) {
 
 function bryce() {
   const group = shell('#6a4630', '#4a342c', '#3a2c28');
+  wallPanels(group, '#5a3040');
   const sleep = bed('#6a3050');
   sleep.userData.kit = 'kenney-bed';
   sleep.traverse((obj) => { if (obj.isMesh) obj.userData.standIn = true; });
@@ -231,7 +239,10 @@ function bryce() {
   const lamp = new THREE.PointLight('#ffe0a0', 1.1, 4.5);
   lamp.position.copy(bulb.position);
   group.add(stand, pole, bulb, lamp);
-  group.add(starWindow());
+  const night = starWindow();
+  night.position.set(0.4, 1.45, -3.28);
+  night.scale.set(1.5, 1.15, 1);
+  group.add(night);
   group.add(box(0.7, 0.42, 0.08, '#1a1418', 2.1, 0.7, -1.2));
   group.add(box(0.58, 0.32, 0.04, '#9ec8ff', 2.1, 0.74, -1.14, true));
   group.userData.view = { pos: [1.5, 1.45, 2.15], look: [-0.2, 0.7, -1.2] };
@@ -250,6 +261,10 @@ function stringLights() {
 
 function pepper() {
   const group = shell('#7a5040', '#5a3844', '#3a2834');
+  wallPanels(group, '#6a3050');
+  const night = starWindow();
+  night.position.set(-1.15, 1.45, -3.28);
+  group.add(night);
   const sleep = bed('#d06078');
   sleep.userData.kit = 'kaykit-bed';
   sleep.traverse((obj) => { if (obj.isMesh) obj.userData.standIn = true; });
@@ -646,9 +661,9 @@ function casino() {
   group.add(box(0.12, 2.6, 7.2, '#2a1830', 4.05, 1.3, 0));
   group.add(box(8.2, 0.08, 4.4, '#1a1020', 0, 3.7, -1.4));
   wallPanels(group, '#4a1830');
-  const cove = new THREE.Mesh(new THREE.TorusGeometry(2.35, 0.05, 8, 28), mat('#e2b34a', 0.28));
+  const cove = new THREE.Mesh(new THREE.TorusGeometry(1.15, 0.035, 8, 24), mat('#e2b34a', 0.28));
   cove.rotation.x = Math.PI / 2;
-  cove.position.y = 2.32;
+  cove.position.y = 2.72;
   cove.userData.surface = 'gold';
   const coveLight = new THREE.PointLight('#ffe6b0', 0.28, 5);
   coveLight.position.set(0, 2.05, -0.2);
@@ -859,26 +874,39 @@ function rue(light) {
       [2.15, 'ORFEVRE', '#7fd0ff', '#14243a', '#e2b34a'],
     ];
   for (const [x, title, glowColor, stripeA, stripeB] of shops) group.add(shopFront(x, title, glowColor, stripeA, stripeB));
-  const glassRoof = new THREE.MeshPhysicalMaterial({
-    color: '#d5e8f6', metalness: 0.04, roughness: 0.12, transparent: true, opacity: 0.28, side: THREE.DoubleSide,
-  });
-  const slopeL = new THREE.Mesh(new THREE.PlaneGeometry(2.5, 5.6), glassRoof);
-  slopeL.position.set(-0.95, 2.85, -0.5);
-  slopeL.rotation.z = 0.55;
-  const slopeR = new THREE.Mesh(new THREE.PlaneGeometry(2.5, 5.6), glassRoof);
-  slopeR.position.set(0.95, 2.85, -0.5);
-  slopeR.rotation.z = -0.55;
-  group.add(slopeL, slopeR);
+  const arch = new THREE.Shape();
+  arch.absarc(0, 0, 1.72, 0, Math.PI, false);
+  const inner = new THREE.Path();
+  inner.absarc(0, 0, 1.64, 0, Math.PI, true);
+  arch.holes.push(inner);
+  const vault = new THREE.Mesh(
+    new THREE.ExtrudeGeometry(arch, { depth: 5.6, bevelEnabled: false, curveSegments: 18 }),
+    new THREE.MeshPhysicalMaterial({ color: '#d5e8f6', metalness: 0.08, roughness: 0.08, transparent: true, opacity: 0.34, side: THREE.DoubleSide }),
+  );
+  vault.position.set(0, 2.05, -3.15);
+  group.add(vault);
   for (let i = 0; i < 5; i += 1) {
-    const rib = new THREE.Mesh(new THREE.TorusGeometry(1.7, 0.028, 6, 18, Math.PI), mat('#e2b34a', 0.28));
-    rib.position.set(0, 2.15, -2.3 + i * 1.05);
+    const rib = new THREE.Mesh(new THREE.TorusGeometry(1.72, 0.028, 6, 20, Math.PI), mat('#c4a15a', 0.32));
+    rib.position.set(0, 2.05, -2.35 + i * 1.05);
     rib.userData.surface = 'gold';
     group.add(rib);
   }
-  group.add(streetLamp(-2.55, 1.7), streetLamp(2.55, 1.55));
-  group.add(cafeSet(1.35, 1.15));
-  if (!light) group.add(cafeSet(-1.7, 0.85));
-  group.userData.view = { pos: [0.15, 1.55, 3.2], look: [0, 1.25, -1.5] };
+  group.add(streetLamp(-1.55, 1.45), streetLamp(1.55, 1.35));
+  group.add(cafeSet(1.15, 0.95));
+  if (!light) group.add(cafeSet(-1.45, 0.7));
+  const shoppers = [
+    [-0.7, 0.55, 'dress', '#8a2434'],
+    [0.45, 1.15, 'vest', '#2a4a78'],
+    [-1.35, 1.55, 'suit', '#c4a15a'],
+  ];
+  for (const [x, z, look, color] of shoppers) {
+    const who = chibi(color, '', look);
+    who.position.set(x, 0, z);
+    who.rotation.y = z > 1 ? 0.4 : -0.6;
+    who.userData.sway = 0;
+    group.add(who);
+  }
+  group.userData.view = { pos: [0.05, 1.7, 3.55], look: [0, 1.45, -1.1] };
   return group;
 }
 

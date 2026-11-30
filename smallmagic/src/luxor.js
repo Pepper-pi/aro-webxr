@@ -262,6 +262,7 @@ export function createLuxor(scene, camera, renderer, ar, lightOf, world) {
   let helloFor = 0;
   let glass = null;
   let charm = null;
+  let wear = null;
   const COIN_KEY = 'luxor-coins';
   let coins = 8;
   try {
@@ -339,7 +340,7 @@ export function createLuxor(scene, camera, renderer, ar, lightOf, world) {
         if (/CLOTH/i.test(name)) slots.push({ mesh: obj, index, material, cloth: true, skirt: plainCloth('#8a3a32', 'luxor-nav-skirt') });
         else if (/outline/i.test(name)) return;
         else if (/HAIR/i.test(name)) slots.push({ mesh: obj, index, material, hair: true });
-        else if (/Body_00_SKIN/i.test(name)) slots.push({ mesh: obj, index, material, cloth: false, suit: suitMaterial(), top: plainCloth('#1e3d5c', 'luxor-nav-top') });
+        else if (/Body_00_SKIN/i.test(name)) slots.push({ mesh: obj, index, material, cloth: false, suit: suitMaterial(), skin: plainCloth('#f0c2a8', 'luxor-nav-skin') });
       });
     });
     ensureCharm();
@@ -354,21 +355,66 @@ export function createLuxor(scene, camera, renderer, ar, lightOf, world) {
     if (material.shadeColorFactor) material.shadeColorFactor.copy(on ? new THREE.Color('#8a3a18') : material.userData.baseShade);
   }
 
+  function clothMesh(geometry, color, rough = 0.62) {
+    const mesh = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({
+      color, roughness: rough, metalness: 0.04, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
+    }));
+    mesh.renderOrder = 2;
+    return mesh;
+  }
+
   function ensureCharm() {
-    if (charm || !vrm?.humanoid) return;
-    const hand = vrm.humanoid.getRawBoneNode('rightHand') || vrm.humanoid.getRawBoneNode('hips');
-    if (!hand) return;
+    if (wear || !vrm?.humanoid) return;
+    const human = vrm.humanoid;
+    const chest = human.getRawBoneNode('chest') || human.getRawBoneNode('spine');
+    const hips = human.getRawBoneNode('hips');
+    const wrist = human.getRawBoneNode('leftLowerArm') || human.getRawBoneNode('leftHand');
+    if (!chest || !hips) return;
+    wear = new THREE.Group();
+    wear.name = 'luxor-navigator';
+    const top = clothMesh(new THREE.BoxGeometry(0.28, 0.36, 0.08), '#e26a32');
+    top.position.set(0, -0.02, -0.16);
+    const panel = clothMesh(new THREE.BoxGeometry(0.12, 0.24, 0.02), '#f7f1e6');
+    panel.position.set(0, -0.01, -0.21);
+    const jacket = clothMesh(new THREE.BoxGeometry(0.34, 0.18, 0.08), '#1a3058');
+    jacket.position.set(0, 0.1, -0.19);
+    const lapelL = clothMesh(new THREE.BoxGeometry(0.05, 0.15, 0.02), '#f7f1e6');
+    lapelL.position.set(-0.07, 0.1, -0.24);
+    lapelL.rotation.z = 0.12;
+    const lapelR = lapelL.clone();
+    lapelR.position.x = 0.07;
+    lapelR.rotation.z = -0.12;
+    chest.add(top, panel, jacket, lapelL, lapelR);
+    const skirt = clothMesh(new THREE.CylinderGeometry(0.24, 0.2, 0.42, 16), '#1a3058');
+    skirt.position.set(0, -0.06, 0.06);
+    const belt = new THREE.Mesh(
+      new THREE.TorusGeometry(0.17, 0.016, 6, 18),
+      new THREE.MeshStandardMaterial({ color: '#e2b34a', metalness: 1, roughness: 0.3 }),
+    );
+    belt.rotation.x = Math.PI / 2;
+    belt.position.set(0, 0.12, 0.06);
+    const buckle = clothMesh(new THREE.BoxGeometry(0.045, 0.03, 0.02), '#f0d070', 0.35);
+    buckle.position.set(0, 0.12, 0.22);
+    hips.add(skirt, belt, buckle);
     charm = new THREE.Group();
     charm.name = 'luxor-compass';
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.07, 0.016, 6, 16), new THREE.MeshBasicMaterial({ color: '#f0d070' }));
-    const needle = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.09, 0.012), new THREE.MeshBasicMaterial({ color: '#fff8e8' }));
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.028, 0.006, 6, 12), new THREE.MeshBasicMaterial({ color: '#f0d070' }));
+    const needle = new THREE.Mesh(new THREE.BoxGeometry(0.004, 0.032, 0.004), new THREE.MeshBasicMaterial({ color: '#fff8e8' }));
     charm.add(ring, needle);
-    const world = new THREE.Vector3();
-    hand.getWorldScale(world);
-    const fit = world.x > 1e-4 ? 0.04 / (world.x * 0.07) : 1;
-    charm.scale.setScalar(fit);
-    charm.position.set(0, 0.04 * fit, 0.05 * fit);
-    hand.add(charm);
+    charm.position.set(0, -0.02, -0.25);
+    chest.add(charm);
+    if (wrist) {
+      const bangle = new THREE.Mesh(
+        new THREE.TorusGeometry(0.055, 0.012, 6, 14),
+        new THREE.MeshStandardMaterial({ color: '#e2b34a', metalness: 1, roughness: 0.28 }),
+      );
+      bangle.rotation.x = Math.PI / 2;
+      bangle.position.set(0, -0.12, 0);
+      bangle.name = 'luxor-bangle';
+      wrist.add(bangle);
+      wear.userData.bangle = bangle;
+    }
+    wear.userData.pieces = [top, panel, jacket, lapelL, lapelR, skirt, belt, buckle, charm];
   }
 
   function applyOutfit() {
@@ -378,15 +424,17 @@ export function createLuxor(scene, camera, renderer, ar, lightOf, world) {
         continue;
       }
       if (slot.cloth) {
-        slot.material.visible = outfit !== 'base';
-        setSlot(slot.mesh, slot.index, outfit === 'navigator' ? slot.skirt : slot.material);
-        if (outfit === 'navigator') slot.skirt.visible = true;
+        slot.material.visible = outfit === 'cardigan';
+        setSlot(slot.mesh, slot.index, slot.material);
       } else {
-        const next = outfit === 'base' ? slot.suit : outfit === 'navigator' ? slot.top : slot.material;
+        const next = outfit === 'base' ? slot.suit : outfit === 'navigator' ? slot.skin : slot.material;
         setSlot(slot.mesh, slot.index, next);
       }
     }
-    if (charm) charm.visible = outfit === 'navigator';
+    const show = outfit === 'navigator';
+    for (const piece of wear?.userData.pieces || []) piece.visible = show;
+    if (wear?.userData.bangle) wear.userData.bangle.visible = show;
+    if (charm) charm.visible = show;
   }
 
   function chooseOutfit(next) {
