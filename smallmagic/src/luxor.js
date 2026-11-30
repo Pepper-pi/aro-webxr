@@ -452,6 +452,39 @@ export function createLuxor(scene, camera, renderer, ar, lightOf, world) {
     }
   }
 
+  function tuckHem(model) {
+    // The shorts' center gore hangs under the hem and shades as a black wedge.
+    // Lift just those triangles into the hem. The bodysuit is the skin mesh, not this one.
+    model.scene.traverse((obj) => {
+      if (!obj.isMesh) return;
+      const mats = [].concat(obj.material || []);
+      if (!mats.some((material) => /CLOTH/i.test(material.name) && !/outline/i.test(material.name))) return;
+      const pos = obj.geometry?.attributes?.position;
+      const index = obj.geometry?.index;
+      if (!pos || !index) return;
+      const arr = index.array;
+      const hits = [];
+      const seen = new Set();
+      for (let i = 0; i < arr.length; i += 3) {
+        const a = arr[i];
+        const b = arr[i + 1];
+        const c = arr[i + 2];
+        const x = (pos.getX(a) + pos.getX(b) + pos.getX(c)) / 3;
+        const y = (pos.getY(a) + pos.getY(b) + pos.getY(c)) / 3;
+        if (Math.abs(x) > 0.08 || y < 0.7 || y > 0.78) continue;
+        hits.push(a, b, c);
+      }
+      if (hits.length < 30 || hits.length > 600) return;
+      for (const vi of hits) {
+        if (seen.has(vi)) continue;
+        seen.add(vi);
+        pos.setY(vi, pos.getY(vi) + 0.08);
+        pos.setZ(vi, pos.getZ(vi) * 0.1);
+      }
+      pos.needsUpdate = true;
+    });
+  }
+
   function polishMaterial(material) {
     const maxAniso = Math.min(8, renderer.capabilities.getMaxAnisotropy?.() || 8);
     if (material.outlineWidthFactor != null) material.outlineWidthFactor = 0.0014;
@@ -487,6 +520,7 @@ export function createLuxor(scene, camera, renderer, ar, lightOf, world) {
         for (const material of [].concat(obj.material || [])) polishMaterial(material);
       });
       warmSkin(vrm);
+      tuckHem(vrm);
       bindOutfit(vrm);
       calmSprings(vrm);
       const box = new THREE.Box3().setFromObject(vrm.scene);
