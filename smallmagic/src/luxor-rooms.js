@@ -1,188 +1,278 @@
-// First-pass Luxor rooms. Primitives and flat materials only, so a phone can draw them.
+// Luxor rooms: a few primitives, warm lights, and clothed chibi hosts. Light enough for a phone.
 import * as THREE from 'three';
 
-function mat(color, rough = 0.72) {
-  return new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: 0.04 });
+function mat(color, rough = 0.7) {
+  return new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: 0.05 });
 }
 
-function label(text) {
+function glow(color) {
+  return new THREE.MeshBasicMaterial({ color });
+}
+
+function label(text, y = 1.55) {
   const canvas = document.createElement('canvas');
   canvas.width = 512;
   canvas.height = 96;
   const pen = canvas.getContext('2d');
-  pen.fillStyle = 'rgba(16, 8, 20, 0.78)';
-  pen.fillRect(8, 12, 496, 72);
-  pen.fillStyle = '#f6ead0';
-  pen.font = '36px Georgia';
+  pen.fillStyle = 'rgba(12, 8, 18, 0.82)';
+  pen.fillRect(6, 14, 500, 68);
+  pen.fillStyle = '#fff6dc';
+  pen.font = '34px Georgia';
   pen.textAlign = 'center';
-  pen.fillText(text, 256, 60);
+  pen.fillText(text, 256, 58);
   const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(canvas), transparent: true, depthWrite: false }));
-  sprite.scale.set(1.35, 0.26, 1);
-  sprite.position.y = 1.85;
+  sprite.scale.set(1.2, 0.22, 1);
+  sprite.position.y = y;
   return sprite;
 }
 
-function host(tunic, name) {
-  const group = new THREE.Group();
-  const cloth = mat(tunic, 0.8);
-  const skin = mat('#f0c2a0', 0.86);
-  const legs = new THREE.Mesh(new THREE.CapsuleGeometry(0.16, 0.4, 4, 8), cloth);
-  legs.position.y = 0.42;
-  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.2, 0.34, 4, 8), cloth);
-  torso.position.y = 0.96;
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.16, 12, 10), skin);
-  head.position.y = 1.34;
-  group.add(legs, torso, head, label(name));
-  return group;
-}
-
-function lamp(x, z, color = '#ffd39a') {
-  const group = new THREE.Group();
-  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.04, 1.1, 6), mat('#2a241c'));
-  pole.position.y = 0.55;
-  const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 6), new THREE.MeshBasicMaterial({ color }));
-  bulb.position.y = 1.15;
-  const glow = new THREE.PointLight(color, 0.6, 4);
-  glow.position.y = 1.15;
-  group.add(pole, bulb, glow);
-  group.position.set(x, 0, z);
-  return group;
-}
-
-function box(w, h, d, color, x, y, z) {
-  const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(color));
+function box(w, h, d, color, x, y, z, basic = false) {
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), basic ? glow(color) : mat(color));
   mesh.position.set(x, y, z);
   return mesh;
 }
 
-function shell(floor, wall) {
+function lights(warm = '#fff0d2') {
   const group = new THREE.Group();
-  const ground = new THREE.Mesh(new THREE.CircleGeometry(8, 24), mat(floor, 0.84));
-  ground.rotation.x = -Math.PI / 2;
-  group.add(ground);
-  group.add(box(8, 2.4, 0.12, wall, 0, 1.2, -3.2));
+  group.add(new THREE.HemisphereLight('#fff8ee', '#b89878', 0.9));
+  const key = new THREE.DirectionalLight(warm, 1.35);
+  key.position.set(2.4, 4.4, 2.6);
+  const fill = new THREE.DirectionalLight('#ffd8c8', 0.75);
+  fill.position.set(-2.6, 2.4, 2.2);
+  group.add(key, fill);
   return group;
 }
 
-function bryce() {
-  const group = shell('#5a3a28', '#3a2a32');
-  group.add(box(2.1, 0.28, 1.15, '#3a2418', -0.4, 0.28, -1.2));
-  group.add(box(1.9, 0.16, 1.0, '#cbb59a', -0.4, 0.46, -1.2));
-  group.add(box(1.7, 0.08, 0.9, '#6a3048', -0.35, 0.56, -1.15));
-  group.add(box(0.42, 0.1, 0.28, '#f3e6d4', -1.05, 0.62, -1.15));
-  group.add(box(0.45, 0.4, 0.4, '#2c221c', 1.15, 0.2, -1.3));
-  const rug = new THREE.Mesh(new THREE.CircleGeometry(1.1, 16), mat('#7a3a48'));
+function shell(floor, wall, ceil = '#2a221c') {
+  const group = new THREE.Group();
+  group.add(box(8.2, 0.1, 7.2, floor, 0, -0.05, 0));
+  group.add(box(8.2, 2.7, 0.14, wall, 0, 1.35, -3.5));
+  group.add(box(0.14, 2.7, 7.2, wall, -4.05, 1.35, 0));
+  group.add(box(0.14, 2.7, 7.2, wall, 4.05, 1.35, 0));
+  group.add(box(8.2, 0.1, 7.2, ceil, 0, 2.7, 0));
+  const rug = new THREE.Mesh(new THREE.CircleGeometry(1.35, 18), mat('#7a3044', 0.9));
   rug.rotation.x = -Math.PI / 2;
-  rug.position.set(0.2, 0.02, 0.4);
-  group.add(rug, lamp(1.15, -1.05));
-  group.userData.view = { pos: [2.5, 1.6, 3.3], look: [-0.2, 0.6, -0.6] };
+  rug.position.y = 0.012;
+  group.add(rug, lights());
+  return group;
+}
+
+function chibi(color, name) {
+  const group = new THREE.Group();
+  const cloth = mat(color, 0.62);
+  const skin = mat('#f3c7a8', 0.82);
+  const hair = mat('#3a2a28', 0.7);
+  const tunic = new THREE.Mesh(new THREE.CapsuleGeometry(0.16, 0.22, 3, 8), cloth);
+  tunic.position.y = 0.46;
+  const skirt = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.32, 8), cloth);
+  skirt.position.y = 0.28;
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.22, 12, 10), skin);
+  head.position.y = 0.92;
+  const cap = new THREE.Mesh(new THREE.SphereGeometry(0.18, 10, 8), hair);
+  cap.scale.set(1, 0.5, 1);
+  cap.position.y = 1.06;
+  const eye = new THREE.MeshBasicMaterial({ color: '#1c140e' });
+  const eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.03, 6, 6), eye);
+  eyeL.position.set(-0.07, 0.94, 0.19);
+  const eyeR = eyeL.clone();
+  eyeR.position.x = 0.07;
+  const mouth = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.012, 0.02), glow('#c46a6a'));
+  mouth.position.set(0, 0.84, 0.2);
+  const armL = new THREE.Mesh(new THREE.CapsuleGeometry(0.04, 0.16, 3, 6), cloth);
+  armL.position.set(-0.22, 0.48, 0);
+  armL.rotation.z = 0.55;
+  const armR = armL.clone();
+  armR.position.x = 0.22;
+  armR.rotation.z = -0.55;
+  group.add(tunic, skirt, head, cap, eyeL, eyeR, mouth, armL, armR);
+  if (name) group.add(label(name, 1.48));
+  return group;
+}
+
+function starWindow() {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 128;
+  const pen = canvas.getContext('2d');
+  pen.fillStyle = '#140c28';
+  pen.fillRect(0, 0, 128, 128);
+  pen.fillStyle = '#fff4d0';
+  for (let i = 0; i < 28; i += 1) {
+    const x = (i * 47) % 120 + 4;
+    const y = (i * 29) % 110 + 6;
+    pen.fillRect(x, y, 2, 2);
+  }
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1.15, 0.85), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(canvas) }));
+  mesh.position.set(-1.7, 1.55, -3.4);
+  return mesh;
+}
+
+function bryce() {
+  const group = shell('#6a4630', '#4a342c', '#3a2c28');
+  group.add(box(2.2, 0.32, 1.25, '#3a2418', -0.7, 0.2, -1.5));
+  group.add(box(2.0, 0.16, 1.05, '#e6d2b4', -0.7, 0.42, -1.5));
+  group.add(box(1.7, 0.08, 0.9, '#6a3050', -0.6, 0.54, -1.45));
+  group.add(box(0.48, 0.1, 0.28, '#f6ead8', -1.4, 0.6, -1.45));
+  group.add(box(0.48, 0.42, 0.42, '#2c2218', 0.85, 0.24, -1.7));
+  const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 6), glow('#ffe0a0'));
+  bulb.position.set(0.85, 0.85, -1.7);
+  const lamp = new THREE.PointLight('#ffe0a0', 1.1, 4.5);
+  lamp.position.copy(bulb.position);
+  group.add(box(0.05, 0.4, 0.05, '#1c140c', 0.85, 0.62, -1.7), bulb, lamp);
+  group.add(starWindow());
+  group.add(box(0.7, 0.42, 0.08, '#1a1418', 2.1, 0.7, -1.2));
+  group.add(box(0.58, 0.32, 0.04, '#9ec8ff', 2.1, 0.74, -1.14, true));
+  group.userData.view = { pos: [1.5, 1.45, 2.15], look: [-0.2, 0.7, -1.2] };
+  return group;
+}
+
+function stringLights() {
+  const group = new THREE.Group();
+  for (let i = 0; i < 8; i += 1) {
+    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.045, 6, 5), glow(i % 2 ? '#ffb0c8' : '#ffe6a0'));
+    bulb.position.set(-1.6 + i * 0.45, 2.15, -1.2);
+    group.add(bulb);
+  }
   return group;
 }
 
 function pepper() {
-  const group = shell('#6a4030', '#4a2a38');
-  group.add(box(1.9, 0.28, 1.1, '#4a2830', -1.1, 0.28, -1.3));
-  group.add(box(1.7, 0.14, 0.95, '#e7c2c8', -1.1, 0.46, -1.3));
-  group.add(box(1.5, 0.08, 0.85, '#c46a7a', -1.05, 0.56, -1.25));
-  group.add(box(0.7, 0.55, 0.35, '#3a2428', 1.3, 0.28, -0.2));
-  const mirror = new THREE.Mesh(new THREE.PlaneGeometry(0.55, 0.7), new THREE.MeshStandardMaterial({ color: '#d8e4ee', roughness: 0.15, metalness: 0.35 }));
-  mirror.position.set(1.3, 1.15, -0.36);
-  group.add(mirror, lamp(1.7, -0.5, '#ffc2d0'));
-  group.userData.view = { pos: [1.8, 1.5, 3.4], look: [0.2, 1.05, 0.2], pepper: [0.35, 0, 0.7] };
-  return group;
-}
-
-function station(x, tunic, name, prop) {
-  const group = new THREE.Group();
-  group.add(box(1.15, 0.9, 0.45, '#2a2430', 0, 0.45, 0));
-  const who = host(tunic, name);
-  who.position.set(0, 0, -0.55);
-  group.add(who, prop);
-  group.position.x = x;
+  const group = shell('#7a5040', '#5a3844', '#3a2834');
+  group.add(box(1.9, 0.3, 1.15, '#4a2830', -1.3, 0.18, -1.6));
+  group.add(box(1.7, 0.14, 1.0, '#f0c8d0', -1.3, 0.4, -1.6));
+  group.add(box(1.5, 0.08, 0.85, '#d06078', -1.25, 0.5, -1.55));
+  group.add(box(0.7, 0.62, 0.36, '#3a2830', 1.5, 0.32, -0.4));
+  const mirror = new THREE.Mesh(new THREE.PlaneGeometry(0.55, 0.7), new THREE.MeshStandardMaterial({ color: '#d5e6f2', roughness: 0.12, metalness: 0.4 }));
+  mirror.position.set(1.5, 1.25, -0.56);
+  const plant = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.38, 6), mat('#2f6a3a'));
+  plant.position.set(2.3, 0.7, 0.6);
+  const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.1, 0.22, 8), mat('#c47a4a'));
+  pot.position.set(2.3, 0.14, 0.6);
+  const plant2 = plant.clone();
+  plant2.position.set(-2.4, 0.55, 0.4);
+  const pot2 = pot.clone();
+  pot2.position.set(-2.4, 0.12, 0.4);
+  group.add(mirror, plant, pot, plant2, pot2, stringLights());
+  group.userData.view = { pos: [0.9, 1.4, 2.5], look: [-0.2, 0.95, -0.2], pepper: [-0.15, 0, 0.35] };
   return group;
 }
 
 function brain() {
-  const group = shell('#241c30', '#1a1424');
-  const runner = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 6), mat('#3a3050'));
-  runner.rotation.x = -Math.PI / 2;
-  runner.position.y = 0.02;
-  const bowl = new THREE.Mesh(new THREE.SphereGeometry(0.12, 10, 8), mat('#e8d8c0'));
-  bowl.scale.y = 0.55;
-  bowl.position.set(0, 0.98, 0.05);
-  const apple = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 6), mat('#c4473a'));
-  apple.position.set(0.22, 1.02, 0.02);
-  const screen = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.28, 0.04), new THREE.MeshBasicMaterial({ color: '#7fd0ff' }));
-  screen.position.set(0, 1.15, 0.02);
-  const glove = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.1, 0.16), mat('#f4efe6'));
-  glove.position.set(0, 0.98, 0.04);
-  group.add(runner);
-  group.add(station(-2.3, '#3d6a52', 'Beatrix · health', bowl));
-  group.add(apple);
-  apple.position.x = -2.08;
-  group.add(station(0, '#c47a3a', 'Kitten · games', screen));
-  group.add(station(2.3, '#3a5a88', 'Nami · hand', glove));
-  group.userData.view = { pos: [0, 1.85, 5.6], look: [0, 1.15, 0] };
+  const group = shell('#2a2438', '#221c30', '#1a1624');
+  const bots = [
+    [-2.3, '#3d8a5a', 'Beatrix · health', '#7dffb0'],
+    [0, '#e08a32', 'Kitten · games', '#ffd0a0'],
+    [2.3, '#3a6ab0', 'Nami · hand', '#9fd0ff'],
+  ];
+  for (const [x, cloth, name, sign] of bots) {
+    group.add(box(1.35, 0.95, 0.5, '#2c2636', x, 0.48, -1.15));
+    const who = chibi(cloth, name);
+    who.position.set(x, 0, -1.85);
+    const board = box(0.9, 0.28, 0.04, sign, x, 1.7, -3.4, true);
+    const lamp = new THREE.PointLight(sign, 0.7, 3.2);
+    lamp.position.set(x, 1.6, -2.4);
+    group.add(who, board, lamp);
+  }
+  const bowl = new THREE.Mesh(new THREE.SphereGeometry(0.1, 8, 6), mat('#f0e0c8'));
+  bowl.scale.y = 0.5;
+  bowl.position.set(-2.3, 1.02, -1.05);
+  const screen = box(0.4, 0.26, 0.04, '#7fd0ff', 0, 1.15, -0.88, true);
+  const glove = box(0.2, 0.08, 0.14, '#f4efe4', 2.3, 1.02, -1.0);
+  group.add(bowl, screen, glove);
+  group.userData.view = { pos: [0, 1.7, 2.4], look: [0, 1.15, -1.4] };
   return group;
 }
 
 function theater() {
-  const group = shell('#1a1420', '#120e16');
-  group.add(box(4.2, 0.35, 1.6, '#2a2030', 0, 0.35, -2.1));
-  const screen = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 1.6), new THREE.MeshBasicMaterial({ color: '#d8c4ff' }));
-  screen.position.set(0, 1.7, -2.7);
+  const group = shell('#1c1620', '#241820', '#161018');
+  group.add(box(4.4, 0.4, 1.7, '#3a2840', 0, 0.28, -2.15));
+  group.add(box(3.3, 0.08, 1.5, '#ffd8a0', 0, 0.5, -2.1, true));
+  const screen = new THREE.Mesh(new THREE.PlaneGeometry(2.8, 1.45), glow('#efe6ff'));
+  screen.position.set(0, 1.65, -3.4);
   group.add(screen);
+  group.add(box(0.35, 2.2, 0.2, '#6a1830', -1.9, 1.2, -2.6));
+  group.add(box(0.35, 2.2, 0.2, '#6a1830', 1.9, 1.2, -2.6));
+  const stageLamp = new THREE.PointLight('#ffe6c0', 1.4, 6);
+  stageLamp.position.set(0, 2.3, -1.4);
+  group.add(stageLamp);
   for (let row = 0; row < 3; row += 1) {
     for (let seat = 0; seat < 5; seat += 1) {
-      group.add(box(0.42, 0.38, 0.4, row === 1 ? '#6a3040' : '#4a2838', -1.6 + seat * 0.8, 0.2, 0.2 + row * 0.85));
+      group.add(box(0.4, 0.36, 0.38, row === 1 ? '#7a2840' : '#4a2434', -1.6 + seat * 0.8, 0.2, 0.15 + row * 0.7));
     }
   }
-  group.userData.view = { pos: [0.2, 2.3, 6.2], look: [0, 1.4, -1.4] };
+  group.userData.view = { pos: [0.2, 1.7, 3.1], look: [0, 1.2, -1.6] };
   return group;
 }
 
 function waterway() {
   const group = new THREE.Group();
-  const water = new THREE.Mesh(new THREE.PlaneGeometry(10, 7), new THREE.MeshStandardMaterial({ color: '#163044', roughness: 0.18, metalness: 0.25 }));
+  group.add(lights('#fff0d4'));
+  const water = new THREE.Mesh(
+    new THREE.PlaneGeometry(3.2, 8),
+    new THREE.MeshStandardMaterial({ color: '#1a4a68', roughness: 0.12, metalness: 0.35, emissive: new THREE.Color('#0c3048'), emissiveIntensity: 0.35 }),
+  );
   water.rotation.x = -Math.PI / 2;
-  water.position.y = -0.05;
+  water.position.y = 0.02;
+  water.name = 'luxor-water';
   group.add(water);
-  group.add(box(3.2, 0.35, 7, '#cbb59a', -3.2, 0.18, 0));
-  group.add(box(3.2, 0.35, 7, '#c4ad90', 3.2, 0.18, 0));
-  group.add(box(2.4, 0.16, 1.1, '#6a5344', 0, 0.55, 0.2));
-  group.add(box(0.08, 0.45, 1.1, '#3a2c24', -1.1, 0.85, 0.2));
-  group.add(box(0.08, 0.45, 1.1, '#3a2c24', 1.1, 0.85, 0.2));
-  const hull = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.22, 2.1), mat('#1c140c'));
-  hull.position.set(1.15, 0.12, -1.4);
-  const prow = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.55, 4), mat('#1c140c'));
+  group.add(box(2.6, 0.55, 8, '#d2c0a4', -2.8, 0.28, 0));
+  group.add(box(2.6, 0.55, 8, '#c8b494', 2.8, 0.28, 0));
+  group.add(box(2.2, 0.9, 0.35, '#6a5344', -2.8, 1.0, -3.6));
+  group.add(box(2.2, 0.9, 0.35, '#6a5344', 2.8, 1.0, -3.6));
+  group.add(box(2.6, 0.18, 1.15, '#5a4034', 0, 0.7, 0.2));
+  group.add(box(0.1, 0.7, 1.15, '#3a2c24', -1.15, 1.15, 0.2));
+  group.add(box(0.1, 0.7, 1.15, '#3a2c24', 1.15, 1.15, 0.2));
+  const arch = new THREE.Mesh(new THREE.TorusGeometry(0.7, 0.06, 6, 10, Math.PI), mat('#efe0c4'));
+  arch.position.set(0, 1.15, 0.2);
+  group.add(arch);
+  const hull = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.2, 1.8), mat('#1c140c'));
+  hull.position.set(0.85, 0.16, -1.5);
+  const prow = new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.5, 4), mat('#1c140c'));
   prow.rotation.x = Math.PI / 2;
-  prow.position.set(1.15, 0.16, -2.55);
-  group.add(hull, prow, lamp(-2.4, 1.6, '#ffe0a0'), lamp(2.4, -1.2, '#ffe0a0'));
-  group.userData.view = { pos: [4.6, 2.3, 5.2], look: [0.4, 0.4, -0.4] };
+  prow.position.set(0.85, 0.18, -2.5);
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 1.5, 5), mat('#c4a06a'));
+  pole.position.set(1.05, 0.7, -1.3);
+  pole.rotation.z = 0.35;
+  group.add(hull, prow, pole);
+  [-2.2, 2.2].forEach((x, i) => {
+    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 6), glow('#ffe0a0'));
+    bulb.position.set(x, 1.35, i ? -1.4 : 1.2);
+    const point = new THREE.PointLight('#ffe0a0', 1.2, 5);
+    point.position.copy(bulb.position);
+    group.add(box(0.05, 1.1, 0.05, '#24180e', x, 0.75, bulb.position.z), bulb, point);
+  });
+  group.userData.view = { pos: [3.4, 2.2, 3.6], look: [0.2, 0.5, -0.6] };
+  group.userData.water = water;
   return group;
 }
 
 function bar() {
-  const group = shell('#2a1c18', '#1a1214');
-  group.add(box(3.4, 1.05, 0.55, '#4a3024', 0, 0.52, -1.5));
-  group.add(box(3.2, 0.08, 0.35, '#6a4030', 0, 1.08, -1.35));
-  for (let i = 0; i < 5; i += 1) {
-    const bottle = new THREE.Mesh(new THREE.CapsuleGeometry(0.04, 0.16, 3, 6), mat(i % 2 ? '#6a8a58' : '#c4a15a', 0.4));
-    bottle.position.set(-1.2 + i * 0.45, 1.28, -1.55);
-    group.add(bottle);
+  const group = shell('#3a2820', '#2a1c18', '#1c1412');
+  group.add(box(3.6, 1.05, 0.6, '#6a4030', 0, 0.55, -1.35));
+  group.add(box(3.4, 0.7, 0.08, '#1a120e', 0, 1.7, -3.35));
+  for (let i = 0; i < 6; i += 1) {
+    const bottle = new THREE.Mesh(new THREE.CapsuleGeometry(0.045, 0.2, 3, 6), mat(i % 2 ? '#6a9a58' : '#e0b45a', 0.28));
+    bottle.position.set(-1.25 + i * 0.5, 1.55, -3.2);
+    const back = new THREE.PointLight(i % 2 ? '#9dff9a' : '#ffe0a0', 0.25, 1.4);
+    back.position.copy(bottle.position);
+    group.add(bottle, back);
   }
-  const tender = host('#6a2430', 'Bartender');
-  tender.position.set(0, 0, -2.15);
+  const neon = box(1.6, 0.28, 0.06, '#ff5a8a', 0, 2.25, -3.35, true);
+  const neonLight = new THREE.PointLight('#ff5a8a', 0.8, 4);
+  neonLight.position.set(0, 2.1, -2.4);
+  group.add(neon, neonLight);
+  const tender = chibi('#8a2438', 'Bartender');
+  tender.position.set(0, 0, -2.05);
   group.add(tender);
-  [-1.1, 1.15].forEach((x, i) => {
-    const stool = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.45, 8), mat('#2a2018'));
-    stool.position.set(x, 0.25, -0.55);
-    const guest = host(i ? '#2a4060' : '#3a5040', i ? 'Patron' : 'Regular');
-    guest.position.set(x, 0, -0.35);
+  [-1.15, 1.15].forEach((x, i) => {
+    const stool = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.48, 8), mat('#2a2018'));
+    stool.position.set(x, 0.26, -0.45);
+    const guest = chibi(i ? '#2a4a78' : '#2a5a40', i ? 'Patron' : 'Regular');
+    guest.position.set(x, 0, -0.15);
     group.add(stool, guest);
   });
-  group.add(lamp(-2.2, -1.6, '#ffb080'));
-  group.userData.view = { pos: [0.3, 1.6, 3.6], look: [0, 1.1, -1.2] };
+  group.add(box(1.5, 0.9, 0.7, '#4a2830', -2.5, 0.5, 0.8));
+  group.add(box(1.5, 0.35, 0.7, '#6a3840', -2.5, 1.05, 0.8));
+  group.userData.view = { pos: [0.2, 1.55, 2.6], look: [0, 1.15, -1.3] };
   group.userData.bar = true;
   return group;
 }
@@ -191,54 +281,73 @@ function carpet() {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = 128;
   const pen = canvas.getContext('2d');
-  pen.fillStyle = '#3a1424';
+  pen.fillStyle = '#6a2038';
   pen.fillRect(0, 0, 128, 128);
-  pen.strokeStyle = '#c4a15a';
-  pen.lineWidth = 3;
-  pen.strokeRect(18, 18, 36, 36);
-  pen.strokeRect(74, 74, 36, 36);
+  pen.strokeStyle = '#f0d070';
+  pen.lineWidth = 4;
+  pen.strokeRect(16, 16, 40, 40);
+  pen.strokeRect(72, 72, 40, 40);
+  pen.fillStyle = '#ffd98a';
+  pen.fillRect(58, 58, 12, 12);
   const tex = new THREE.CanvasTexture(canvas);
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
   tex.repeat.set(4, 4);
-  return new THREE.MeshStandardMaterial({ map: tex, roughness: 0.88 });
+  return new THREE.MeshBasicMaterial({ map: tex });
+}
+
+function cabinet(x, z, color, title) {
+  const group = new THREE.Group();
+  group.name = 'luxor-cab';
+  group.userData.cab = title;
+  group.add(box(0.78, 1.55, 0.5, '#1a1220', 0, 0.78, 0));
+  const screen = new THREE.Mesh(new THREE.PlaneGeometry(0.46, 0.34), glow(color));
+  screen.position.set(0, 1.05, 0.26);
+  const marquee = box(0.7, 0.18, 0.08, color, 0, 1.5, 0.18, true);
+  const slot = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.05, 0.04), glow('#ffe9a0'));
+  slot.position.set(0, 0.42, 0.26);
+  const lamp = new THREE.PointLight(color, 0.55, 2.4);
+  lamp.position.set(0, 1.2, 0.5);
+  group.add(screen, marquee, slot, lamp, label(title, 1.9));
+  group.position.set(x, 0, z);
+  return group;
 }
 
 function casino() {
   const group = new THREE.Group();
-  const floor = new THREE.Mesh(new THREE.CircleGeometry(8, 28), carpet());
-  floor.rotation.x = -Math.PI / 2;
+  group.add(lights('#fff4e0'));
+  const floor = new THREE.Mesh(new THREE.BoxGeometry(8.2, 0.08, 7.2), carpet());
+  floor.position.y = -0.02;
   group.add(floor);
-  [[0, '#6a2438', 2.2], [2.1, '#2a4060', 1.6], [-2.2, '#3a5a30', 1.5]].forEach(([x, color, r]) => {
+  group.add(box(8.2, 2.6, 0.12, '#2a1830', 0, 1.3, -3.5));
+  group.add(box(0.12, 2.6, 7.2, '#2a1830', -4.05, 1.3, 0));
+  group.add(box(0.12, 2.6, 7.2, '#2a1830', 4.05, 1.3, 0));
+  group.add(box(8.2, 0.08, 7.2, '#1a1020', 0, 2.6, 0));
+  [-2.2, 0, 2.2].forEach((x, i) => {
+    const strip = box(0.12, 0.06, 5.4, i === 1 ? '#ffd56a' : '#ff4d8a', x, 2.5, -0.2, true);
+    const lamp = new THREE.PointLight(i === 1 ? '#ffd56a' : '#ff4d8a', 0.7, 4.5);
+    lamp.position.set(x, 2.3, 0);
+    group.add(strip, lamp);
+  });
+  const chandelier = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 6), glow('#fff1c4'));
+  chandelier.position.set(0, 2.25, 0.4);
+  const drop = new THREE.PointLight('#fff1c4', 1.3, 7);
+  drop.position.copy(chandelier.position);
+  group.add(chandelier, drop);
+  [[0, '#ff5a7a', 1.7], [2.2, '#4aa0ff', 1.25], [-2.2, '#46c46a', 1.2]].forEach(([x, color, r]) => {
     const zone = new THREE.Mesh(new THREE.RingGeometry(r - 0.08, r, 28), new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide }));
     zone.rotation.x = -Math.PI / 2;
-    zone.position.set(x, 0.03, 0);
+    zone.position.set(x, 0.03, 0.3);
     group.add(zone);
   });
-  const cabs = [
-    [-2.1, -1.7, '#f0d070', 'Moon Reel'],
-    [0, -1.9, '#ffb080', 'Lantern Drop'],
-    [2.1, -1.7, '#9fd4ff', 'Star Wheel'],
-  ];
-  for (const [x, z, color, title] of cabs) {
-    const cab = new THREE.Group();
-    cab.name = 'luxor-cab';
-    cab.userData.cab = title;
-    cab.add(box(0.72, 1.45, 0.48, '#161018', 0, 0.72, 0));
-    const screen = new THREE.Mesh(new THREE.PlaneGeometry(0.4, 0.3), new THREE.MeshBasicMaterial({ color }));
-    screen.position.set(0, 1.05, 0.25);
-    const marquee = box(0.62, 0.16, 0.12, color, 0, 1.4, 0.16);
-    const tag = label(title);
-    tag.position.y = 1.9;
-    cab.add(screen, marquee, tag);
-    cab.position.set(x, 0, z);
-    group.add(cab);
-  }
-  const dealer = host('#6a2430', 'Dealer');
-  dealer.position.set(-1.4, 0, 0.4);
-  const guest = host('#2a4060', 'Guest');
-  guest.position.set(1.6, 0, -0.3);
-  group.add(dealer, guest, lamp(0, -2.4, '#ffd39a'));
-  group.userData.view = { pos: [0.6, 3.3, 7.4], look: [0, 0.4, 0] };
+  group.add(cabinet(-2.1, -1.6, '#ffd56a', 'Moon Reel'));
+  group.add(cabinet(0, -1.85, '#ff9a4a', 'Lantern Drop'));
+  group.add(cabinet(2.1, -1.6, '#7fd0ff', 'Star Wheel'));
+  const dealer = chibi('#8a2434', 'Dealer');
+  dealer.position.set(-1.3, 0, 0.7);
+  const guest = chibi('#2a4a78', 'Guest');
+  guest.position.set(1.5, 0, 0.5);
+  group.add(dealer, guest);
+  group.userData.view = { pos: [0.2, 2.15, 3.3], look: [0, 1.0, -0.8] };
   return group;
 }
 
@@ -246,8 +355,6 @@ export function createLuxorRooms() {
   const root = new THREE.Group();
   root.name = 'luxor-rooms';
   root.visible = false;
-  const sky = new THREE.Mesh(new THREE.SphereGeometry(18, 12, 8), new THREE.MeshBasicMaterial({ color: '#140e18', side: THREE.BackSide }));
-  root.add(sky);
   const made = {
     "Bryce's Room": bryce(),
     "Pepper's Room": pepper(),
@@ -257,16 +364,17 @@ export function createLuxorRooms() {
     Bar: bar(),
     'Casino Floor': casino(),
   };
+  let water = null;
   for (const [name, group] of Object.entries(made)) {
     group.name = `luxor-room-${name}`;
     group.visible = false;
     root.add(group);
+    if (group.userData.water) water = group.userData.water;
   }
   let current = null;
   return {
     root,
-    get name() { return current?.name?.replace('luxor-room-', '') || ''; },
-    get casino() { return current },
+    get name() { return current ? current.name.replace('luxor-room-', '') : ''; },
     show(name) {
       root.visible = true;
       if (current) current.visible = false;
@@ -278,6 +386,9 @@ export function createLuxorRooms() {
       root.visible = false;
       if (current) current.visible = false;
       current = null;
+    },
+    tick(t) {
+      if (water) water.position.y = 0.02 + Math.sin(t * 1.6) * 0.015;
     },
   };
 }
