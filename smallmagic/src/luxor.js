@@ -2,6 +2,7 @@
 // Cardigan keeps the sample clothes. Base is a plain fitted bodysuit on the same body.
 // Idle and greet are the Quaternius clips already in public/hearth/motion (CC0). No Mixamo.
 import * as THREE from 'three';
+import { MToonMaterial } from '@pixiv/three-vrm-materials-mtoon';
 import { createLuxorRooms } from './luxor-rooms.js';
 import { createLuxorKit } from './luxor-kit.js';
 
@@ -194,17 +195,31 @@ export function createLuxor(scene, camera, renderer, ar, lightOf, world) {
   shadow.position.y = 0.02;
   shadow.name = 'luxor-shadow';
   root.add(shadow);
-  const hemi = new THREE.HemisphereLight('#fff6ee', '#cbb8aa', 0.95);
-  const sun = new THREE.DirectionalLight('#fff4ea', 0.28);
+  const hemi = new THREE.HemisphereLight('#fff6ee', '#cbb8aa', 0.52);
+  const sun = new THREE.DirectionalLight('#fff1e4', 0.38);
   sun.position.set(0.4, 2.4, 1.4);
-  const fill = new THREE.DirectionalLight('#fff8f2', 0.9);
+  const fill = new THREE.DirectionalLight('#fff8f2', 0.26);
   fill.position.set(0, 1.7, 2);
   fill.target.position.set(0, 1.4, 0);
-  scene.add(fill.target);
+  const rim = new THREE.DirectionalLight('#d9c8f2', 0.18);
+  rim.position.set(-1.2, 2.1, -1.6);
+  scene.add(fill.target, sun.target, rim.target);
   hemi.visible = false;
   sun.visible = false;
   fill.visible = false;
-  scene.add(hemi, sun, fill);
+  rim.visible = false;
+  scene.add(hemi, sun, fill, rim);
+  const lightSet = {
+    rest: { hemi: 0.52, sun: 0.38, fill: 0.26, rim: 0.18 },
+    env: { hemi: 0.34, sun: 0.24, fill: 0.16, rim: 0.12 },
+  };
+  function applyLights(kind) {
+    const next = lightSet[kind];
+    hemi.intensity = next.hemi;
+    sun.intensity = next.sun;
+    fill.intensity = next.fill;
+    rim.intensity = next.rim;
+  }
   const stage = makeStage();
   const temple = makeTemple();
   scene.add(stage, temple);
@@ -247,7 +262,7 @@ export function createLuxor(scene, camera, renderer, ar, lightOf, world) {
   let envSaved = null;
   let envToken = 0;
   scene.add(rooms.root);
-  const keep = new Set([root, stage, temple, rooms.root, hemi, sun, fill, fill.target, gaze, camera]);
+  const keep = new Set([root, stage, temple, rooms.root, hemi, sun, fill, rim, fill.target, sun.target, rim.target, gaze, camera]);
   const menuEl = document.getElementById('luxorMenu');
   const roomEl = document.getElementById('luxorRoom');
   const roomName = document.getElementById('luxorRoomName');
@@ -318,15 +333,21 @@ export function createLuxor(scene, camera, renderer, ar, lightOf, world) {
     } else mesh.material = material;
   }
 
-  function plainCloth(color, name) {
-    const suit = new THREE.MeshStandardMaterial({ color, roughness: 0.68, metalness: 0.04 });
-    suit.name = name;
+  function suitFrom(source) {
+    const suit = new MToonMaterial({
+      color: new THREE.Color('#4a3d62'),
+      shadeColorFactor: new THREE.Color('#2a223c'),
+      shadingToonyFactor: source.shadingToonyFactor ?? 0.9,
+      shadingShiftFactor: source.shadingShiftFactor ?? 0,
+      outlineWidthMode: source.outlineWidthMode || 'worldCoordinates',
+      outlineWidthFactor: 0.0014,
+      outlineColorFactor: new THREE.Color('#140e18'),
+      giEqualizationFactor: source.giEqualizationFactor ?? 0.9,
+    });
+    suit.name = 'luxor-bodysuit';
     suit.skinning = true;
+    suit.toneMapped = true;
     return suit;
-  }
-
-  function suitMaterial() {
-    return plainCloth('#4a3d62', 'luxor-bodysuit');
   }
 
   function bindOutfit(model) {
@@ -338,7 +359,7 @@ export function createLuxor(scene, camera, renderer, ar, lightOf, world) {
         if (/CLOTH/i.test(name)) slots.push({ mesh: obj, index, material, cloth: true });
         else if (/outline/i.test(name)) return;
         else if (/HAIR/i.test(name)) slots.push({ mesh: obj, index, material, hair: true });
-        else if (/Body_00_SKIN/i.test(name)) slots.push({ mesh: obj, index, material, cloth: false, suit: suitMaterial() });
+        else if (/Body_00_SKIN/i.test(name)) slots.push({ mesh: obj, index, material, cloth: false, suit: suitFrom(material) });
       });
     });
     applyOutfit();
@@ -376,50 +397,51 @@ export function createLuxor(scene, camera, renderer, ar, lightOf, world) {
 
   function lightFace() {
     const p = root.position;
+    const headY = p.y + 1.45;
     fill.position.set((camera.position.x * 2 + p.x) / 3, p.y + 1.75, (camera.position.z * 2 + p.z) / 3);
-    fill.target.position.set(p.x, p.y + 1.45, p.z);
+    fill.target.position.set(p.x, headY, p.z);
     fill.target.updateMatrixWorld();
+    sun.position.set(p.x + 0.55, p.y + 2.45, p.z + 1.15);
+    sun.target.position.set(p.x, headY, p.z);
+    sun.target.updateMatrixWorld();
+    rim.position.set(p.x - 0.85, p.y + 1.85, p.z - 1.25);
+    rim.target.position.set(p.x, headY, p.z);
+    rim.target.updateMatrixWorld();
   }
 
   function relax() {
-    if (!roomView?.pepper || !vrm?.humanoid) return;
+    if (!(pour > 0 && rooms.name === 'Bar') || !vrm?.humanoid) return;
     const human = vrm.humanoid;
-    const left = human.getRawBoneNode('leftUpperArm');
-    const right = human.getRawBoneNode('rightUpperArm');
-    if (left) {
-      left.rotation.z = 1.15;
-      left.rotation.x = 0.2;
-    }
-    if (right) {
-      right.rotation.z = -1.15;
-      right.rotation.x = 0.2;
-    }
-    const sway = Math.sin(performance.now() * 0.0016);
-    const spine = human.getRawBoneNode('spine');
-    const chest = human.getRawBoneNode('chest');
-    if (spine) spine.rotation.x = sway * 0.045;
-    if (chest) chest.rotation.x = sway * 0.02;
-    if (pour > 0 && rooms.name === 'Bar') {
-      const arm = human.getRawBoneNode('rightUpperArm');
-      const fore = human.getRawBoneNode('rightLowerArm');
-      if (arm) arm.rotation.x = -0.9;
-      if (fore) fore.rotation.z = 0.6;
-    }
+    const arm = human.getRawBoneNode('rightUpperArm');
+    const fore = human.getRawBoneNode('rightLowerArm');
+    const blend = 0.35 * Math.min(1, pour);
+    if (arm) arm.rotation.x += (-0.9 - arm.rotation.x) * blend;
+    if (fore) fore.rotation.z += (0.6 - fore.rotation.z) * blend;
   }
 
   function levelHead() {
-    const human = vrm?.humanoid;
-    if (!human) return;
-    for (const name of ['head', 'neck']) {
+    if (react <= 0 || !vrm?.humanoid) return;
+    const human = vrm.humanoid;
+    for (const name of ['head', 'neck', 'spine', 'chest', 'upperChest']) {
       const bone = human.getRawBoneNode(name);
       if (!bone) continue;
-      bone.rotation.x = 0;
-      bone.rotation.z = 0;
+      bone.rotation.x *= 0.82;
+      bone.rotation.z *= 0.82;
     }
-    if (react <= 0) return;
-    for (const name of ['spine', 'chest', 'upperChest']) {
-      const bone = human.getRawBoneNode(name);
-      if (bone) bone.rotation.x *= 0.2;
+  }
+
+  function polishMaterial(material) {
+    const maxAniso = Math.min(8, renderer.capabilities.getMaxAnisotropy?.() || 8);
+    if (material.outlineWidthFactor != null) material.outlineWidthFactor = 0.0014;
+    material.toneMapped = true;
+    for (const key of ['map', 'shadeMultiplyTexture', 'normalMap', 'emissiveMap', 'rimMultiplyTexture', 'outlineWidthMultiplyTexture']) {
+      const tex = material[key];
+      if (!tex?.isTexture) continue;
+      tex.generateMipmaps = true;
+      tex.minFilter = THREE.LinearMipmapLinearFilter;
+      tex.magFilter = THREE.LinearFilter;
+      tex.anisotropy = maxAniso;
+      tex.needsUpdate = true;
     }
   }
 
@@ -440,10 +462,7 @@ export function createLuxor(scene, camera, renderer, ar, lightOf, world) {
         obj.frustumCulled = false;
         if (!obj.isMesh) return;
         obj.castShadow = false;
-        for (const material of [].concat(obj.material || [])) {
-          if (material.outlineWidthFactor != null) material.outlineWidthFactor = 0;
-          material.toneMapped = false;
-        }
+        for (const material of [].concat(obj.material || [])) polishMaterial(material);
       });
       warmSkin(vrm);
       bindOutfit(vrm);
@@ -578,6 +597,7 @@ export function createLuxor(scene, camera, renderer, ar, lightOf, world) {
     hemi.visible = on;
     sun.visible = on;
     fill.visible = on;
+    rim.visible = on;
     paintButton();
     paintOutfit();
     if (!on) {
@@ -637,9 +657,7 @@ export function createLuxor(scene, camera, renderer, ar, lightOf, world) {
       }
       scene.environment = tex;
       if ('environmentIntensity' in scene) scene.environmentIntensity = room === 'Waterway' ? 0.85 : 0.4;
-      fill.intensity = 0.46;
-      hemi.intensity = 0.4;
-      sun.intensity = 0.3;
+      applyLights('env');
       tuneGlass(tex);
     }).catch((error) => console.warn('luxor env', error));
     kit.whenReady(rooms.root, temple).then(() => { dressed = true; }).catch(() => {});
@@ -650,9 +668,7 @@ export function createLuxor(scene, camera, renderer, ar, lightOf, world) {
     scene.environment = envSaved;
     if ('environmentIntensity' in scene) scene.environmentIntensity = 1;
     envHeld = false;
-    fill.intensity = 0.9;
-    hemi.intensity = 0.95;
-    sun.intensity = 0.28;
+    applyLights('rest');
   }
 
   function showMenu(next) {
@@ -926,6 +942,7 @@ export function createLuxor(scene, camera, renderer, ar, lightOf, world) {
     hemi.visible = true;
     sun.visible = true;
     fill.visible = true;
+    rim.visible = true;
     lightFace();
     blinkIn -= dt;
     const expr = vrm.expressionManager;

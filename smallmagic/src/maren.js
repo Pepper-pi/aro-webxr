@@ -581,8 +581,8 @@ export async function createCompanion(url, opts = {}) {
   VRMUtils.rotateVRM0(vrm);
   // The normalized rig is a T-pose. Copying it onto the sample would hold her arms out.
   vrm.humanoid.autoUpdateHumanBones = false;
-  const cap = low ? 192 : 0;
-  const aniso = low ? 2 : 16;
+  const cap = low ? 512 : 0;
+  const aniso = Math.min(8, low ? 4 : 8);
   vrm.scene.traverse((o) => {
     o.frustumCulled = false;
     if (!o.isMesh) return;
@@ -696,8 +696,8 @@ export async function createCompanion(url, opts = {}) {
 
   function setDetail(next) {
     detail = !!next;
-    const max = detail ? 192 : 0;
-    const aniso = detail ? 2 : 16;
+    const max = detail ? 512 : 0;
+    const aniso = Math.min(8, detail ? 4 : 8);
     vrm.scene.traverse((o) => {
       if (!o.isMesh) return;
       for (const material of [].concat(o.material || [])) {

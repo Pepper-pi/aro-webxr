@@ -72,10 +72,10 @@ let shown = true, loaded = false, told = 0.02, begun = capture || playtest, paus
 const say = (text) => { told = Math.min(0.95, told + 0.1); if (loading) loading.textContent = text; bar?.style.setProperty('--p', told); };
 const turn = () => new Promise((resolve) => setTimeout(resolve, 0));
 
-const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: true });
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: true });
 useRenderer(renderer);
 const phone = matchMedia('(pointer: coarse)').matches || innerWidth < 820;
-renderer.setPixelRatio(capture ? 1 : Math.min(devicePixelRatio, phone ? 1.5 : 2));
+renderer.setPixelRatio(Math.min(devicePixelRatio, phone ? 1.5 : 2));
 renderer.setSize(innerWidth, innerHeight);
 renderer.autoClear = false;
 renderer.shadowMap.enabled = !phone;
@@ -150,7 +150,7 @@ wayRing.name = 'way-ring';
 scene.add(wayRing);
 let wayPick = null;
 const ar = createAR(scene, camera, world, zones);
-const luxor = createLuxor(scene, camera, renderer, ar, () => phone || settings.gfx === 'low', world);
+const luxor = createLuxor(scene, camera, renderer, ar, () => settings.gfx === 'low', world);
 const appeal = createAppeal(scene, world);
 const mind = createMind();
 if (phone) { appeal.quality = 0; post.grade = 0; }
@@ -1305,8 +1305,12 @@ function tickStep(dt, draw) {
   post.bloomThreshold = inCity ? 0.9 : zones.name === 'hub' ? 1.45 : 0.7;
   post.expose = luxorView ? 1 : (inHub ? 0.84 : 1);
   if (luxorView) {
-    renderer.toneMapping = THREE.NoToneMapping;
+    renderer.toneMapping = THREE.AgXToneMapping;
+    renderer.toneMappingExposure = 1.05;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
+  } else if (renderer.toneMapping !== THREE.NoToneMapping) {
+    renderer.toneMapping = THREE.NoToneMapping;
+    renderer.toneMappingExposure = 1;
   }
   if (zones.atLake && !lakeWide) { settings.viewBack = true; lakeWide = true; chaseLabel(); }
   if (!zones.atLake) lakeWide = false;
