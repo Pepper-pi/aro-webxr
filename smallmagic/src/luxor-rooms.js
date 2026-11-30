@@ -206,6 +206,7 @@ function theater() {
 function waterway() {
   const group = new THREE.Group();
   group.add(lights('#fff0d4'));
+  group.add(new THREE.Mesh(new THREE.SphereGeometry(16, 12, 8), new THREE.MeshBasicMaterial({ color: '#241838', side: THREE.BackSide })));
   const water = new THREE.Mesh(
     new THREE.PlaneGeometry(3.2, 8),
     new THREE.MeshStandardMaterial({ color: '#1a4a68', roughness: 0.12, metalness: 0.35, emissive: new THREE.Color('#0c3048'), emissiveIntensity: 0.35 }),
