@@ -2,6 +2,7 @@
 // Cardigan keeps the sample clothes. Base is a plain fitted bodysuit on the same body.
 // Idle and greet are the Quaternius clips already in public/hearth/motion (CC0). No Mixamo.
 import * as THREE from 'three';
+import { createLuxorRooms } from './luxor-rooms.js';
 
 const HIGH = 'figure/hires/AvatarSample_A_High.vrm';
 const PHONE = 'figure/hires/AvatarSample_A_Phone.vrm';
@@ -199,11 +200,15 @@ export function createLuxor(scene, camera, renderer, ar, lightOf, world) {
   const gaze = new THREE.Object3D();
   gaze.name = 'luxor-gaze';
   scene.add(gaze);
-  const keep = new Set([root, stage, temple, hemi, sun, fill, fill.target, gaze, camera]);
+  const rooms = createLuxorRooms();
+  scene.add(rooms.root);
+  const keep = new Set([root, stage, temple, rooms.root, hemi, sun, fill, fill.target, gaze, camera]);
   const menuEl = document.getElementById('luxorMenu');
   const roomEl = document.getElementById('luxorRoom');
   const roomName = document.getElementById('luxorRoomName');
   let menuOpen = false;
+  let roomView = null;
+  let drink = 0;
 
   const button = document.getElementById('luxor');
   const outfitBtn = document.getElementById('luxorOutfit');
@@ -507,13 +512,17 @@ export function createLuxor(scene, camera, renderer, ar, lightOf, world) {
     temple.visible = menuOpen;
     if (world?.root) world.root.visible = !menuOpen && !ar.on;
     if (!menuOpen) {
+      rooms.hide();
+      roomView = null;
+      menuEl?.classList.remove('in-room');
+      document.getElementById('view')?.style.removeProperty('filter');
       if (!on) root.visible = false;
       else { placed = false; stage.visible = true; }
       return;
     }
     stage.visible = false;
     ensure().then(() => {
-      if (!menuOpen || !vrm) return;
+      if (!menuOpen || !vrm || roomView) return;
       root.visible = true;
       root.position.set(0, 0, 1.6);
       reactNow();
@@ -524,12 +533,43 @@ export function createLuxor(scene, camera, renderer, ar, lightOf, world) {
     if (!roomEl || !roomName) return;
     roomName.textContent = name;
     roomEl.hidden = false;
+    menuEl?.classList.add('in-room');
+    const order = document.getElementById('luxorOrder');
+    if (order) order.hidden = name !== 'Bar';
+    roomView = rooms.show(name);
+    temple.visible = false;
+    if (roomView?.pepper) {
+      ensure().then(() => {
+        if (!roomView?.pepper) return;
+        greet?.stop();
+        idle?.reset().play();
+      }).catch(() => {});
+    } else root.visible = false;
   }
 
-  menuEl?.addEventListener('pointerup', (event) => {
+  function closeRoom() {
+    if (roomEl) roomEl.hidden = true;
+    menuEl?.classList.remove('in-room');
+    const order = document.getElementById('luxorOrder');
+    if (order) order.hidden = true;
+    rooms.hide();
+    roomView = null;
+    temple.visible = menuOpen;
+    document.getElementById('view')?.style.removeProperty('filter');
+    drink = 0;
+  }
+
+  function orderDrink() {
+    drink = 2.8;
+    const view = document.getElementById('view');
+    if (view) view.style.filter = 'url(#luxorWave)';
+  }
+
+  menuEl?.addEventListener('click', (event) => {
     const door = event.target.closest('[data-room]');
     if (door) { openRoom(door.getAttribute('data-room')); event.preventDefault(); event.stopPropagation(); return; }
-    if (event.target.closest('#luxorRoomBack')) { if (roomEl) roomEl.hidden = true; event.preventDefault(); event.stopPropagation(); return; }
+    if (event.target.closest('#luxorRoomBack')) { closeRoom(); event.preventDefault(); event.stopPropagation(); return; }
+    if (event.target.closest('#luxorOrder')) { orderDrink(); event.preventDefault(); event.stopPropagation(); return; }
     if (event.target.closest('#luxorMenuX')) { showMenu(false); event.preventDefault(); event.stopPropagation(); }
   });
 
@@ -551,7 +591,26 @@ export function createLuxor(scene, camera, renderer, ar, lightOf, world) {
 
   function update(dt) {
     if ((on || menuOpen) && world?.root) world.root.visible = false;
-    if (menuOpen) {
+    if (menuOpen && roomView) {
+      camera.position.set(roomView.pos[0], roomView.pos[1], roomView.pos[2]);
+      camera.lookAt(roomView.look[0], roomView.look[1], roomView.look[2]);
+      if (roomView.pepper && vrm) {
+        root.visible = true;
+        root.position.set(roomView.pepper[0], 0, roomView.pepper[2]);
+        face.set(camera.position.x, 0, camera.position.z);
+        vrm.scene.lookAt(face.x, vrm.scene.position.y, face.z);
+        vrm.scene.rotateY(Math.PI);
+        gaze.position.set(camera.position.x, root.position.y + 1.42, camera.position.z);
+      } else root.visible = false;
+      if (drink > 0) {
+        drink = Math.max(0, drink - dt);
+        const noise = document.getElementById('luxorWaveNoise');
+        const map = document.querySelector('#luxorWave feDisplacementMap');
+        if (noise) noise.setAttribute('baseFrequency', `${0.008 + Math.sin(drink * 9) * 0.004} 0.025`);
+        if (map) map.setAttribute('scale', String(18 * Math.min(1, drink)));
+        if (drink === 0) document.getElementById('view')?.style.removeProperty('filter');
+      }
+    } else if (menuOpen) {
       camera.position.set(5.2, 3.5, 8.4);
       camera.lookAt(0, 1.35, 0);
       if (vrm) {

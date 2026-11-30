@@ -205,10 +205,12 @@
       #luxorMenu .luxor-doors button, #luxorMenuX, #luxorRoom button { pointer-events: auto; min-height: 44px; border-radius: 999px; border: 1px solid #e6c27a; background: rgba(20, 8, 24, 0.72); color: #f6ead0; font: 16px Georgia, serif; }
       #luxorMenu .luxor-doors button:nth-child(odd) { border-color: #c23b2e; }
       #luxorMenuX { position: absolute; left: max(16px, env(safe-area-inset-left)); bottom: max(16px, env(safe-area-inset-bottom)); padding: 8px 18px; }
-      #luxorRoom { position: absolute; left: 50%; top: 46%; transform: translate(-50%, -50%); width: min(360px, 88vw); padding: 22px 18px; border-radius: 18px; border: 1px solid #e6c27a; background: rgba(16, 8, 28, 0.88); color: #f6ead0; text-align: center; pointer-events: auto; }
+      #luxorMenu.in-room .luxor-doors, #luxorMenu.in-room .luxor-title { visibility: hidden; }
+      #luxorRoom { position: absolute; left: max(16px, env(safe-area-inset-left)); right: max(16px, env(safe-area-inset-right)); top: max(12px, env(safe-area-inset-top)); width: auto; padding: 0; border: 0; background: transparent; color: #f6ead0; display: flex; justify-content: space-between; align-items: center; pointer-events: none; }
       #luxorRoom[hidden] { display: none; }
-      #luxorRoom h2 { margin: 0 0 8px; color: #f0d070; font: 26px Georgia, serif; }
-      #luxorRoom p { margin: 0 0 14px; }
+      #luxorRoom h2 { margin: 0; color: #f0d070; font: 26px Georgia, serif; text-shadow: 0 2px 0 #1a0c14; }
+      #luxorOrder { position: absolute; left: 50%; bottom: max(18px, env(safe-area-inset-bottom)); transform: translateX(-50%); pointer-events: auto; }
+      #luxorOrder[hidden] { display: none; }
       #wildBar { position: fixed; left: max(12px, env(safe-area-inset-left)); bottom: max(16px, env(safe-area-inset-bottom)); z-index: 8; display: flex; flex-wrap: wrap; gap: 8px; max-width: min(440px, 92vw); }
       #wildBar[hidden] { display: none; }
       #wildBar button { pointer-events: auto; min-height: 36px; padding: 6px 12px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, 0.78); background: rgba(236, 242, 248, 0.84); color: #1c2430; font: 14px Georgia, serif; }
@@ -873,9 +875,15 @@
       <button type="button" id="luxorMenuX">Close</button>
       <div id="luxorRoom" hidden>
         <h2 id="luxorRoomName">Room</h2>
-        <p>This room is not built yet.</p>
+        <button type="button" id="luxorOrder" hidden>Order Drink</button>
         <button type="button" id="luxorRoomBack">Back</button>
       </div>
+      <svg width="0" height="0" aria-hidden="true" style="position:absolute">
+        <filter id="luxorWave">
+          <feTurbulence id="luxorWaveNoise" type="turbulence" baseFrequency="0.008 0.025" numOctaves="2" seed="3" result="n"></feTurbulence>
+          <feDisplacementMap in="SourceGraphic" in2="n" scale="0"></feDisplacementMap>
+        </filter>
+      </svg>
     </div>
     <button id="back" type="button" hidden>Back</button>
     <button id="reel" type="button" hidden>Hook</button>
