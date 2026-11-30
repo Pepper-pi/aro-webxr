@@ -229,25 +229,47 @@ function theater() {
   const group = shell('#1c1620', '#241820', '#161018');
   group.add(box(4.4, 0.4, 1.7, '#3a2840', 0, 0.28, -2.15));
   group.add(box(3.3, 0.08, 1.5, '#ffd8a0', 0, 0.5, -2.1, true));
-  const screen = new THREE.Mesh(new THREE.PlaneGeometry(2.8, 1.45), glow('#efe6ff'));
+  const screen = new THREE.Mesh(new THREE.PlaneGeometry(2.8, 1.45), new THREE.ShaderMaterial({
+    vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: `
+      varying vec2 vUv;
+      float h(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      void main() {
+        vec3 col = mix(vec3(0.04, 0.03, 0.1), vec3(0.16, 0.08, 0.24), vUv.y);
+        float star = step(0.993, h(floor(vUv * 36.0)));
+        col += vec3(0.95, 0.9, 0.75) * star * 0.55;
+        gl_FragColor = vec4(col, 1.0);
+      }
+    `,
+  }));
   screen.position.set(0, 1.65, -3.4);
   group.add(screen);
   const curtainL = box(1.35, 2.15, 0.08, '#7a1830', -0.2, 1.35, -2.55);
   const curtainR = box(1.35, 2.15, 0.08, '#7a1830', 0.2, 1.35, -2.55);
   const spot = new THREE.Mesh(
     new THREE.ConeGeometry(0.85, 1.7, 14, 1, true),
-    new THREE.MeshBasicMaterial({ color: '#fff1c0', transparent: true, opacity: 0.28, side: THREE.DoubleSide, depthWrite: false }),
+    new THREE.MeshBasicMaterial({ color: '#ffc48a', transparent: true, opacity: 0.16, side: THREE.DoubleSide, depthWrite: false }),
   );
   spot.position.set(0, 1.85, -2.05);
   spot.rotation.x = Math.PI;
-  const stageLamp = new THREE.SpotLight('#fff1c0', 3, 6, 0.45, 0.4);
+  const stageLamp = new THREE.SpotLight('#ffc48a', 8, 7, 0.38, 0.35);
   stageLamp.position.set(0, 2.55, -1.2);
   stageLamp.target.position.set(0, 1.1, -2.05);
   group.add(curtainL, curtainR, spot, stageLamp, stageLamp.target);
   group.userData.curtains = [curtainL, curtainR];
   for (let row = 0; row < 3; row += 1) {
     for (let seat = 0; seat < 5; seat += 1) {
-      group.add(box(0.4, 0.36, 0.38, row === 1 ? '#7a2840' : '#4a2434', -1.6 + seat * 0.8, 0.2, 0.15 + row * 0.7));
+      const color = row === 1 ? '#7a2840' : '#4a2434';
+      const chair = new THREE.Group();
+      const cushion = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 6), mat(color, 0.72));
+      cushion.scale.set(1.2, 0.42, 0.9);
+      cushion.position.y = 0.2;
+      const back = new THREE.Mesh(new THREE.SphereGeometry(0.14, 8, 6), mat(color, 0.72));
+      back.scale.set(1.15, 0.75, 0.32);
+      back.position.set(0, 0.38, -0.08);
+      chair.add(cushion, back);
+      chair.position.set(-1.6 + seat * 0.8, 0, 0.15 + row * 0.7);
+      group.add(chair);
     }
   }
   group.userData.view = { pos: [0.15, 1.7, 2.8], look: [0, 1.25, -1.8], pepper: [0, 0.55, -2.05] };
@@ -362,14 +384,23 @@ function waterway() {
   pilot.scale.setScalar(0.72);
   pilot.position.set(0, 0.02, 0.45);
   pilot.add(box(0.32, 0.05, 0.06, '#f6ead0', 0, 0.52, 0.14, true));
-  const poleGold = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.9, 5), mat('#f0d070'));
-  poleGold.position.set(0.28, 0.85, 0.55);
-  poleGold.rotation.z = 0.45;
-  const poleRed = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.7, 5), mat('#c4473a'));
-  poleRed.position.set(0.48, 1.25, 0.7);
-  poleRed.rotation.z = 0.45;
+  const stripe = document.createElement('canvas');
+  stripe.width = 8;
+  stripe.height = 64;
+  const pen = stripe.getContext('2d');
+  for (let i = 0; i < 8; i += 1) {
+    pen.fillStyle = i % 2 ? '#c4473a' : '#f6ead0';
+    pen.fillRect(0, i * 8, 8, 8);
+  }
+  const pole = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.025, 0.025, 1.7, 6),
+    new THREE.MeshStandardMaterial({ map: new THREE.CanvasTexture(stripe), roughness: 0.45 }),
+  );
+  pole.position.set(0.05, 0.15, 0.42);
+  pole.rotation.x = 1.05;
+  pilot.add(pole);
   boat.add(
-    hull, prow, stern, seat, pilot, poleGold, poleRed,
+    hull, prow, stern, seat, pilot,
     box(0.04, 0.04, 2.3, '#f0d070', -0.28, 0.1, 0, true),
     box(0.04, 0.04, 2.3, '#f0d070', 0.28, 0.1, 0, true),
   );
@@ -483,7 +514,7 @@ function casino() {
   group.add(box(8.2, 2.6, 0.12, '#2a1830', 0, 1.3, -3.5));
   group.add(box(0.12, 2.6, 7.2, '#2a1830', -4.05, 1.3, 0));
   group.add(box(0.12, 2.6, 7.2, '#2a1830', 4.05, 1.3, 0));
-  group.add(box(8.2, 0.08, 7.2, '#1a1020', 0, 2.6, 0));
+  group.add(box(8.2, 0.08, 4.4, '#1a1020', 0, 3.7, -1.4));
   [-2.2, 0, 2.2].forEach((x, i) => {
     const strip = box(0.12, 0.06, 5.4, i === 1 ? '#ffd56a' : '#ff4d8a', x, 2.5, -0.2, true);
     const lamp = new THREE.PointLight(i === 1 ? '#ffd56a' : '#ff4d8a', 0.7, 4.5);
@@ -560,7 +591,7 @@ function casino() {
   group.add(cabinet(0.1, -1.7, '#ff9a4a', 'Lantern Drop'));
   group.add(cabinet(2.15, -1.55, '#7fd0ff', 'Star Wheel'));
   group.userData.crowd = crowd;
-  group.userData.view = { pos: [0.1, 2.7, 4.1], look: [0, 0.7, -0.2] };
+  group.userData.view = { pos: [0.05, 2.15, 4.3], look: [0, 1.05, -0.4] };
   return group;
 }
 

@@ -216,6 +216,7 @@ export function createLuxor(scene, camera, renderer, ar, lightOf, world) {
   let cheerClock = 0;
   let helloFor = 0;
   let glass = null;
+  let charm = null;
   const COIN_KEY = 'luxor-coins';
   let coins = 8;
   try {
@@ -227,7 +228,10 @@ export function createLuxor(scene, camera, renderer, ar, lightOf, world) {
   const button = document.getElementById('luxor');
   const outfitBtn = document.getElementById('luxorOutfit');
   let outfit = 'cardigan';
-  try { outfit = localStorage.getItem(OUTFIT_KEY) === 'base' ? 'base' : 'cardigan'; } catch { /* keep the sample look */ }
+  try {
+    const saved = localStorage.getItem(OUTFIT_KEY);
+    outfit = saved === 'base' || saved === 'navigator' ? saved : 'cardigan';
+  } catch { /* keep the sample look */ }
   let slots = [];
   let vrm = null;
   let mixer = null;
@@ -257,8 +261,9 @@ export function createLuxor(scene, camera, renderer, ar, lightOf, world) {
   function paintOutfit() {
     if (!outfitBtn) return;
     outfitBtn.hidden = !(on && !menuOpen);
-    outfitBtn.textContent = outfit === 'base' ? 'Outfit · Base' : 'Outfit · Cardigan';
-    outfitBtn.setAttribute('aria-pressed', outfit === 'base' ? 'true' : 'false');
+    const names = { base: 'Outfit · Base', cardigan: 'Outfit · Cardigan', navigator: 'Outfit · Navigator' };
+    outfitBtn.textContent = names[outfit] || names.cardigan;
+    outfitBtn.setAttribute('aria-pressed', outfit === 'cardigan' ? 'false' : 'true');
   }
 
   function setSlot(mesh, index, material) {
@@ -269,15 +274,15 @@ export function createLuxor(scene, camera, renderer, ar, lightOf, world) {
     } else mesh.material = material;
   }
 
-  function suitMaterial() {
-    const suit = new THREE.MeshStandardMaterial({
-      color: '#4a3d62',
-      roughness: 0.74,
-      metalness: 0.02,
-    });
-    suit.name = 'luxor-bodysuit';
+  function plainCloth(color, name) {
+    const suit = new THREE.MeshStandardMaterial({ color, roughness: 0.68, metalness: 0.04 });
+    suit.name = name;
     suit.skinning = true;
     return suit;
+  }
+
+  function suitMaterial() {
+    return plainCloth('#4a3d62', 'luxor-bodysuit');
   }
 
   function bindOutfit(model) {
@@ -286,23 +291,62 @@ export function createLuxor(scene, camera, renderer, ar, lightOf, world) {
       if (!obj.isMesh) return;
       [].concat(obj.material || []).forEach((material, index) => {
         const name = material.name || '';
-        if (/CLOTH/i.test(name)) slots.push({ mesh: obj, index, material, cloth: true });
+        if (/CLOTH/i.test(name)) slots.push({ mesh: obj, index, material, cloth: true, skirt: plainCloth('#8a3a32', 'luxor-nav-skirt') });
         else if (/outline/i.test(name)) return;
-        else if (/Body_00_SKIN/i.test(name)) slots.push({ mesh: obj, index, material, cloth: false, suit: suitMaterial() });
+        else if (/HAIR/i.test(name)) slots.push({ mesh: obj, index, material, hair: true });
+        else if (/Body_00_SKIN/i.test(name)) slots.push({ mesh: obj, index, material, cloth: false, suit: suitMaterial(), top: plainCloth('#1e3d5c', 'luxor-nav-top') });
       });
     });
+    ensureCharm();
     applyOutfit();
+  }
+
+  function tintHair(material, on) {
+    if (!material?.color) return;
+    if (!material.userData.baseColor) material.userData.baseColor = material.color.clone();
+    if (material.shadeColorFactor && !material.userData.baseShade) material.userData.baseShade = material.shadeColorFactor.clone();
+    material.color.copy(on ? new THREE.Color('#d2652a') : material.userData.baseColor);
+    if (material.shadeColorFactor) material.shadeColorFactor.copy(on ? new THREE.Color('#8a3a18') : material.userData.baseShade);
+  }
+
+  function ensureCharm() {
+    if (charm || !vrm?.humanoid) return;
+    const hand = vrm.humanoid.getRawBoneNode('rightHand') || vrm.humanoid.getRawBoneNode('hips');
+    if (!hand) return;
+    charm = new THREE.Group();
+    charm.name = 'luxor-compass';
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.07, 0.016, 6, 16), new THREE.MeshBasicMaterial({ color: '#f0d070' }));
+    const needle = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.09, 0.012), new THREE.MeshBasicMaterial({ color: '#fff8e8' }));
+    charm.add(ring, needle);
+    const world = new THREE.Vector3();
+    hand.getWorldScale(world);
+    const fit = world.x > 1e-4 ? 0.04 / (world.x * 0.07) : 1;
+    charm.scale.setScalar(fit);
+    charm.position.set(0, 0.04 * fit, 0.05 * fit);
+    hand.add(charm);
   }
 
   function applyOutfit() {
     for (const slot of slots) {
-      if (slot.cloth) slot.material.visible = outfit !== 'base';
-      else setSlot(slot.mesh, slot.index, outfit === 'base' ? slot.suit : slot.material);
+      if (slot.hair) {
+        tintHair(slot.material, outfit === 'navigator');
+        continue;
+      }
+      if (slot.cloth) {
+        slot.material.visible = outfit !== 'base';
+        setSlot(slot.mesh, slot.index, outfit === 'navigator' ? slot.skirt : slot.material);
+        if (outfit === 'navigator') slot.skirt.visible = true;
+      } else {
+        const next = outfit === 'base' ? slot.suit : outfit === 'navigator' ? slot.top : slot.material;
+        setSlot(slot.mesh, slot.index, next);
+      }
     }
+    if (charm) charm.visible = outfit === 'navigator';
   }
 
   function chooseOutfit(next) {
-    outfit = next === 'base' || next === 'cardigan' ? next : (outfit === 'base' ? 'cardigan' : 'base');
+    const order = ['cardigan', 'base', 'navigator'];
+    outfit = order.includes(next) ? next : order[(Math.max(0, order.indexOf(outfit)) + 1) % order.length];
     try { localStorage.setItem(OUTFIT_KEY, outfit); } catch { /* the button still swaps this visit */ }
     if (vrm) applyOutfit();
     paintOutfit();
@@ -768,9 +812,29 @@ export function createLuxor(scene, camera, renderer, ar, lightOf, world) {
         const hold = holdSpot();
         if (!glass) glass = makeGlass();
         glass.visible = true;
-        if (serve <= 1) glass.position.copy(hand);
-        else glass.position.lerpVectors(hand, hold, Math.min(1, (serve - 1) / 0.7));
-        glass.quaternion.copy(camera.quaternion);
+        const bone = vrm?.humanoid?.getRawBoneNode('rightHand');
+        if (serve <= 1 && bone) {
+          if (glass.parent !== bone) bone.add(glass);
+          const scale = new THREE.Vector3();
+          bone.getWorldScale(scale);
+          const fit = scale.x > 1e-4 ? 1 / scale.x : 1;
+          glass.scale.setScalar(fit);
+          glass.position.set(0.0, 0.06, 0.04);
+          glass.rotation.set(0.6, 0, 0.2);
+        } else {
+          if (glass.parent !== scene) {
+            const world = new THREE.Vector3();
+            glass.getWorldPosition(world);
+            glass.userData.slideFrom = world.clone();
+            scene.add(glass);
+            glass.position.copy(world);
+            glass.scale.set(1, 1, 1);
+            glass.rotation.set(0, 0, 0);
+          }
+          const from = glass.userData.slideFrom || hand;
+          glass.position.lerpVectors(from, hold, Math.min(1, (serve - 1) / 0.7));
+          glass.quaternion.copy(camera.quaternion);
+        }
         if (serve >= 1.7 && !served) {
           served = true;
           drink = 8;
