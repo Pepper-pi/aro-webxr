@@ -18,10 +18,14 @@ function warmSkin(vrm) {
     if (!obj.isMesh) return;
     for (const material of [].concat(obj.material || [])) {
       const name = material.name || '';
-      if (/outline/i.test(name)) continue;
-      if (!/skin|body/i.test(name) || /face|eye|hair|cloth|bottom|brow/i.test(name)) continue;
-      if (material.color?.isColor) material.color.set('#ffd0b4');
-      if (material.shadeColorFactor?.isColor) material.shadeColorFactor.set('#e8aa84');
+      if (/outline|eye|hair|cloth|brow|lash|mouth/i.test(name)) continue;
+      const face = /face/i.test(name);
+      const body = /skin|body/i.test(name);
+      if (!face && !body) continue;
+      if (material.color?.isColor) material.color.set(face ? '#ffcbb0' : '#ffd0b4');
+      if (material.shadeColorFactor?.isColor) material.shadeColorFactor.set(face ? '#b86a52' : '#d99274');
+      if (typeof material.shadingToonyFactor === 'number') material.shadingToonyFactor = Math.max(material.shadingToonyFactor, face ? 0.82 : 0.7);
+      if (typeof material.shadingShiftFactor === 'number') material.shadingShiftFactor = Math.min(material.shadingShiftFactor, face ? -0.12 : -0.04);
     }
   });
 }
@@ -195,10 +199,10 @@ export function createLuxor(scene, camera, renderer, ar, lightOf, world) {
   shadow.position.y = 0.02;
   shadow.name = 'luxor-shadow';
   root.add(shadow);
-  const hemi = new THREE.HemisphereLight('#fff6ee', '#cbb8aa', 0.52);
-  const sun = new THREE.DirectionalLight('#fff1e4', 0.38);
+  const hemi = new THREE.HemisphereLight('#fff1e4', '#c4a090', 0.36);
+  const sun = new THREE.DirectionalLight('#ffe2c4', 0.92);
   sun.position.set(0.4, 2.4, 1.4);
-  const fill = new THREE.DirectionalLight('#fff8f2', 0.26);
+  const fill = new THREE.DirectionalLight('#fff4ea', 0.12);
   fill.position.set(0, 1.7, 2);
   fill.target.position.set(0, 1.4, 0);
   const rim = new THREE.DirectionalLight('#d9c8f2', 0.18);
@@ -210,8 +214,8 @@ export function createLuxor(scene, camera, renderer, ar, lightOf, world) {
   rim.visible = false;
   scene.add(hemi, sun, fill, rim);
   const lightSet = {
-    rest: { hemi: 0.52, sun: 0.38, fill: 0.26, rim: 0.18 },
-    env: { hemi: 0.34, sun: 0.24, fill: 0.16, rim: 0.12 },
+    rest: { hemi: 0.36, sun: 0.92, fill: 0.12, rim: 0.1 },
+    env: { hemi: 0.26, sun: 0.62, fill: 0.08, rim: 0.08 },
   };
   function applyLights(kind) {
     const next = lightSet[kind];
@@ -305,6 +309,7 @@ export function createLuxor(scene, camera, renderer, ar, lightOf, world) {
   let react = 0;
   let blinkIn = 2.4;
   let blink = 0;
+  let hairHung = false;
   const ray = new THREE.Raycaster();
   const ndc = new THREE.Vector2();
   const ahead = new THREE.Vector3();
@@ -389,24 +394,41 @@ export function createLuxor(scene, camera, renderer, ar, lightOf, world) {
       if (!/hair/i.test(bone)) continue;
       const settings = joint.settings;
       if (!settings) continue;
-      settings.stiffness = Math.min(3, Math.max(1.4, (settings.stiffness || 1) * 2));
-      settings.dragForce = Math.min(0.92, Math.max(0.78, settings.dragForce || 0.5));
-      settings.gravityPower *= 0.4;
+      // The sample rest pose sticks the side locks out. A soft spring with real weight hangs them.
+      settings.stiffness = 0.12;
+      settings.dragForce = 0.9;
+      settings.gravityPower = 1.15;
+      settings.gravityDir?.set?.(0, -1, 0);
+      if (settings.hitRadius) settings.hitRadius = Math.min(settings.hitRadius, 0.02);
+      joint.colliderGroups = [];
     }
+  }
+
+  function settleHair() {
+    const springs = vrm?.springBoneManager;
+    if (!springs) return;
+    vrm.scene.updateMatrixWorld(true);
+    for (let i = 0; i < 240; i += 1) springs.update(1 / 60);
   }
 
   function lightFace() {
     const p = root.position;
-    const headY = p.y + 1.45;
-    fill.position.set((camera.position.x * 2 + p.x) / 3, p.y + 1.75, (camera.position.z * 2 + p.z) / 3);
-    fill.target.position.set(p.x, headY, p.z);
-    fill.target.updateMatrixWorld();
-    sun.position.set(p.x + 0.55, p.y + 2.45, p.z + 1.15);
-    sun.target.position.set(p.x, headY, p.z);
-    sun.target.updateMatrixWorld();
-    rim.position.set(p.x - 0.85, p.y + 1.85, p.z - 1.25);
-    rim.target.position.set(p.x, headY, p.z);
-    rim.target.updateMatrixWorld();
+    const headY = p.y + 1.4;
+    let fx = camera.position.x - p.x;
+    let fz = camera.position.z - p.z;
+    const fl = Math.hypot(fx, fz) || 1;
+    fx /= fl;
+    fz /= fl;
+    const sx = -fz;
+    const sz = fx;
+    const aim = (light, x, y, z) => {
+      light.position.set(x, y, z);
+      light.target.position.set(p.x, headY, p.z);
+      light.target.updateMatrixWorld();
+    };
+    aim(sun, p.x + fx * 1.15 + sx * 0.95, p.y + 2.05, p.z + fz * 1.15 + sz * 0.95);
+    aim(fill, p.x + fx * 1.45 - sx * 0.35, p.y + 1.65, p.z + fz * 1.45 - sz * 0.35);
+    aim(rim, p.x - fx * 1.15, p.y + 1.85, p.z - fz * 1.15);
   }
 
   function relax() {
@@ -473,6 +495,7 @@ export function createLuxor(scene, camera, renderer, ar, lightOf, world) {
       vrm.scene.updateMatrixWorld(true);
       vrm.scene.position.y -= new THREE.Box3().setFromObject(vrm.scene).min.y;
       root.add(vrm.scene);
+      settleHair();
       if (vrm.lookAt) {
         const proxy = new VRMLookAtQuaternionProxy(vrm.lookAt);
         proxy.name = 'VRMLookAtQuaternionProxy';
@@ -487,6 +510,7 @@ export function createLuxor(scene, camera, renderer, ar, lightOf, world) {
         const data = clipFile.userData.vrmAnimations?.[0];
         if (!data) return null;
         const clip = createVRMAnimationClip(data, vrm);
+        clip.tracks = clip.tracks.filter((track) => !/hair|blink/i.test(track.name));
         if (stillHead) clip.tracks = clip.tracks.filter((track) => !/head|neck|lookAt|lookat/i.test(track.name));
         return mixer.clipAction(clip);
       };
@@ -545,15 +569,20 @@ export function createLuxor(scene, camera, renderer, ar, lightOf, world) {
     face.set(camera.position.x, root.position.y, camera.position.z);
     if (!vrm) return;
     vrm.scene.position.set(0, vrm.scene.position.y, 0);
+    const prev = vrm.scene.quaternion.clone();
     vrm.scene.lookAt(face.x, root.position.y + vrm.scene.position.y, face.z);
     vrm.scene.rotateY(Math.PI);
+    // A fresh lookAt every frame torques the hair springs. Keep a turn that has already settled.
+    if (prev.angleTo(vrm.scene.quaternion) < 0.03) vrm.scene.quaternion.copy(prev);
     gaze.position.set(camera.position.x, root.position.y + 1.42, camera.position.z);
   }
 
   function reactNow() {
     if (!vrm || react > 0.2) return;
     react = 1.8;
-    vrm.expressionManager?.setValue('happy', 1);
+    // A full happy preset on this sample shuts the eyes. A small weight keeps the smile and the irises.
+    vrm.expressionManager?.setValue('happy', 0.22);
+    vrm.expressionManager?.setValue('blink', 0);
     if (greet && idle) {
       greet.reset().fadeIn(0.15).play();
       idle.fadeOut(0.15);
@@ -949,13 +978,23 @@ export function createLuxor(scene, camera, renderer, ar, lightOf, world) {
     if (blink > 0) {
       blink = Math.max(0, blink - dt);
       expr?.setValue('blink', blink > 0.06 ? 1 : blink / 0.06);
-    } else if (blinkIn <= 0) {
-      blink = 0.14;
-      blinkIn = 2.2 + Math.random() * 2.4;
+    } else {
+      expr?.setValue('blink', 0);
+      if (blinkIn <= 0) {
+        blink = 0.14;
+        blinkIn = 2.6 + Math.random() * 3.2;
+      }
     }
-    if (react > 0) react = Math.max(0, react - dt);
+    if (react > 0) {
+      react = Math.max(0, react - dt);
+      if (react === 0) expr?.setValue('happy', 0);
+    }
     mixer?.update(dt);
     vrm.update(dt);
+    if (!hairHung) {
+      settleHair();
+      hairHung = true;
+    }
     levelHead();
     relax();
   }

@@ -1305,8 +1305,8 @@ function tickStep(dt, draw) {
   post.bloomThreshold = inCity ? 0.9 : zones.name === 'hub' ? 1.45 : 0.7;
   post.expose = luxorView ? 1 : (inHub ? 0.84 : 1);
   if (luxorView) {
-    renderer.toneMapping = THREE.AgXToneMapping;
-    renderer.toneMappingExposure = 1.05;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
   } else if (renderer.toneMapping !== THREE.NoToneMapping) {
     renderer.toneMapping = THREE.NoToneMapping;
