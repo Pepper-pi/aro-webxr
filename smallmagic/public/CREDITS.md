@@ -31,7 +31,7 @@ Code MIT. The world and everything in it is made in code by Patch.
   - ambientCG Carpet 008 color, CC0, 1K. https://ambientcg.com/view?id=Carpet008 . `public/luxor/cc0/carpet008_color_1k.jpg`. The casino zones recolor it.
   - Kenney Mini Arcade, CC0. Arcade machine, claw machine, gambling machine, and prize wheel. https://kenney.nl/assets/mini-arcade . License: `public/luxor/cc0/licenses/kenney-mini-arcade.txt`.
   - Kenney Food Kit, CC0. Bottles and glasses on the bar shelf. https://kenney.nl/assets/food-kit . License: `public/luxor/cc0/licenses/kenney-food-kit.txt`.
-  - Kenney City Kit (Commercial), CC0. Shopfronts and awnings on Rue Luxe. https://kenney.nl/assets/city-kit-commercial . License: `public/luxor/cc0/licenses/kenney-city-kit-commercial.txt`.
+  - Kenney City Kit (Commercial), CC0. The files are in `public/luxor/cc0/models/city/`. https://kenney.nl/assets/city-kit-commercial . License: `public/luxor/cc0/licenses/kenney-city-kit-commercial.txt`. The visible Rue Luxe shopfronts, striped awnings, glass vault, lamps, and cafe set are built in code. The kit blocks read as stacked boxes, so they are not the shopfronts on screen.
   - Kenney Watercraft Kit, CC0. The row boat, narrowed and recolored black, with gold trim drawn in code. https://kenney.nl/assets/watercraft-kit . License: `public/luxor/cc0/licenses/kenney-watercraft.txt`.
   - KayKit Furniture Bits 1.0 by Kay Lousberg, CC0. Bed, chair, cabinet, lamp, and rug in Pepper's room. https://kaylousberg.itch.io/furniture-bits . License: `public/luxor/cc0/licenses/kaykit-furniture-bits.txt`.
   - Kenney Furniture Kit, CC0, already credited above. Bryce's room uses that bed, chair, and lamp.

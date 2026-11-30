@@ -71,36 +71,114 @@ function shell(floor, wall, ceil = '#2a221c', floorRole = 'tile') {
   return group;
 }
 
-function chibi(color, name) {
+function limb(radius, length, material, x, y, z, lean) {
+  const mesh = new THREE.Mesh(new THREE.CapsuleGeometry(radius, length, 3, 6), material);
+  mesh.position.set(x, y, z);
+  mesh.rotation.z = lean;
+  return mesh;
+}
+
+function chibi(color, name, look = 'dress') {
   const group = new THREE.Group();
   const cloth = mat(color, 0.62);
   const skin = mat('#f3c7a8', 0.82);
-  const hair = mat('#3a2a28', 0.7);
-  const tunic = new THREE.Mesh(new THREE.CapsuleGeometry(0.16, 0.22, 3, 8), cloth);
-  tunic.position.y = 0.46;
-  const skirt = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.32, 8), cloth);
-  skirt.position.y = 0.28;
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.22, 12, 10), skin);
-  head.position.y = 0.92;
-  const cap = new THREE.Mesh(new THREE.SphereGeometry(0.18, 10, 8), hair);
-  cap.scale.set(1, 0.5, 1);
-  cap.position.y = 1.06;
+  const hairMat = mat(look === 'suit' ? '#241c18' : look === 'vest' ? '#5a3828' : '#7a3a32', 0.68);
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.052, 0.09, 8), skin);
+  neck.position.y = 0.76;
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.19, 12, 10), skin);
+  head.position.y = 0.96;
+  const hair = [];
+  if (look === 'suit') {
+    const crop = new THREE.Mesh(new THREE.SphereGeometry(0.15, 10, 8), hairMat);
+    crop.scale.set(1.15, 0.42, 1.05);
+    crop.position.set(0, 1.08, -0.02);
+    hair.push(crop);
+  } else if (look === 'vest') {
+    const bob = new THREE.Mesh(new THREE.SphereGeometry(0.17, 10, 8), hairMat);
+    bob.scale.set(1.08, 0.72, 1.02);
+    bob.position.set(0, 1.0, -0.01);
+    hair.push(bob);
+  } else {
+    const cap = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 8), hairMat);
+    cap.scale.set(1.08, 0.55, 1.05);
+    cap.position.set(0, 1.08, -0.01);
+    const bun = new THREE.Mesh(new THREE.SphereGeometry(0.065, 8, 6), hairMat);
+    bun.position.set(0.08, 1.18, -0.05);
+    hair.push(cap, bun);
+  }
+  const body = [];
+  if (look === 'suit') {
+    const pants = mat('#1c2430', 0.7);
+    body.push(limb(0.055, 0.2, pants, -0.07, 0.26, 0, 0), limb(0.055, 0.2, pants, 0.07, 0.26, 0, 0));
+    const jacket = new THREE.Mesh(new THREE.CapsuleGeometry(0.145, 0.18, 3, 8), cloth);
+    jacket.position.y = 0.52;
+    const tie = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.12, 0.02), glow('#f0d070'));
+    tie.position.set(0, 0.56, 0.12);
+    body.push(jacket, tie);
+  } else if (look === 'vest') {
+    body.push(limb(0.1, 0.16, mat('#242a36', 0.72), 0, 0.26, 0, 0));
+    const shirt = new THREE.Mesh(new THREE.CapsuleGeometry(0.12, 0.14, 3, 8), mat('#f4efe6', 0.74));
+    shirt.position.y = 0.5;
+    const vest = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.2, 0.1), cloth);
+    vest.position.set(0, 0.5, 0.03);
+    body.push(shirt, vest);
+  } else {
+    const skirt = new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.36, 10), cloth);
+    skirt.position.y = 0.28;
+    const bodice = new THREE.Mesh(new THREE.CapsuleGeometry(0.12, 0.12, 3, 8), cloth);
+    bodice.position.y = 0.52;
+    body.push(skirt, bodice);
+  }
   const eye = new THREE.MeshBasicMaterial({ color: '#1c140e' });
-  const eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.03, 6, 6), eye);
-  eyeL.position.set(-0.07, 0.94, 0.19);
+  const eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.028, 6, 6), eye);
+  eyeL.position.set(-0.065, 0.98, 0.16);
   const eyeR = eyeL.clone();
-  eyeR.position.x = 0.07;
-  const mouth = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.012, 0.02), glow('#c46a6a'));
-  mouth.position.set(0, 0.84, 0.2);
-  const armL = new THREE.Mesh(new THREE.CapsuleGeometry(0.04, 0.16, 3, 6), cloth);
-  armL.position.set(-0.22, 0.48, 0);
-  armL.rotation.z = 0.55;
-  const armR = armL.clone();
-  armR.position.x = 0.22;
-  armR.rotation.z = -0.55;
-  group.add(tunic, skirt, head, cap, eyeL, eyeR, mouth, armL, armR);
-  if (name) group.add(label(name, 1.48));
+  eyeR.position.x = 0.065;
+  const mouth = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.012, 0.02), glow('#c46a6a'));
+  mouth.position.set(0, 0.88, 0.17);
+  const arms = [-1, 1].map((side) => {
+    const arm = new THREE.Group();
+    arm.position.set(side * 0.15, 0.58, 0);
+    arm.rotation.z = side * -0.35;
+    const upper = new THREE.Mesh(new THREE.CapsuleGeometry(0.032, 0.08, 3, 6), cloth);
+    upper.position.y = -0.07;
+    const fore = new THREE.Mesh(new THREE.CapsuleGeometry(0.026, 0.07, 3, 6), skin);
+    fore.position.y = -0.16;
+    const hand = new THREE.Mesh(new THREE.SphereGeometry(0.032, 6, 6), skin);
+    hand.position.y = -0.23;
+    arm.add(upper, fore, hand);
+    return arm;
+  });
+  group.add(neck, head, ...hair, ...body, eyeL, eyeR, mouth, ...arms);
+  if (name) group.add(label(name, 1.42));
   return group;
+}
+
+function wallPanels(group, tint = '#5a2840') {
+  const panels = [
+    [6.6, 2.05, 0, 1.25, -3.4, 0],
+    [6.4, 2.05, -3.95, 1.25, 0, Math.PI / 2],
+    [6.4, 2.05, 3.95, 1.25, 0, -Math.PI / 2],
+  ];
+  for (const [w, h, x, y, z, yaw] of panels) {
+    const panel = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat(tint, 0.84));
+    panel.position.set(x, y, z);
+    panel.rotation.y = yaw;
+    panel.userData.surface = 'velvet';
+    panel.userData.tint = tint;
+    group.add(panel);
+    const frame = [
+      [w + 0.08, 0.045, 0.04, 0, h / 2],
+      [w + 0.08, 0.045, 0.04, 0, -h / 2],
+      [0.045, h, 0.04, -w / 2, 0],
+      [0.045, h, 0.04, w / 2, 0],
+    ];
+    for (const [fw, fh, fd, fx, fy] of frame) {
+      const bar = trim(fw, fh, fd, 0, 0, 0);
+      bar.position.set(fx, fy, 0.03);
+      panel.add(bar);
+    }
+  }
 }
 
 function starWindow() {
@@ -212,7 +290,7 @@ function brain() {
     barTop.userData.surface = 'marble';
     const lip = new THREE.Mesh(new THREE.CylinderGeometry(0.68, 0.68, 0.06, 12), glow(sign));
     lip.position.set(x, 0.64, -1.15);
-    const who = hostLine(chibi(cloth, name), hello);
+    const who = hostLine(chibi(cloth, name, kind === 'kitten' ? 'vest' : kind === 'nami' ? 'suit' : 'dress'), hello);
     who.position.set(x, 0.15, -1.7);
     const board = box(1.05, 0.22, 0.05, sign, x, 1.85, -3.38, true);
     const lamp = new THREE.PointLight(sign, 0.85, 3.4);
@@ -362,9 +440,12 @@ function waterway() {
       float h(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
       void main() {
         float up = clamp(normalize(vP).y * 0.5 + 0.5, 0.0, 1.0);
-        vec3 col = mix(vec3(0.05, 0.03, 0.1), vec3(0.28, 0.12, 0.36), pow(up, 0.75));
-        float star = step(0.986, h(floor(normalize(vP).xy * 70.0)));
-        col += vec3(1.0, 0.94, 0.8) * star;
+        vec3 horizon = vec3(0.96, 0.48, 0.24);
+        vec3 zenith = vec3(0.16, 0.12, 0.34);
+        vec3 col = mix(horizon, zenith, pow(up, 0.55));
+        col = mix(col, vec3(0.98, 0.74, 0.46), smoothstep(0.02, 0.28, normalize(vP).y) * (1.0 - up));
+        float star = smoothstep(0.993, 0.999, h(floor(normalize(vP).xy * 36.0))) * smoothstep(0.55, 0.85, up);
+        col += vec3(1.0, 0.92, 0.8) * star * 0.22;
         gl_FragColor = vec4(col, 1.0);
       }
     `,
@@ -410,7 +491,7 @@ function waterway() {
   const seat = new THREE.Mesh(new THREE.SphereGeometry(0.18, 8, 6), mat('#7a2438', 0.8));
   seat.scale.set(1.2, 0.35, 0.7);
   seat.position.set(0, 0.16, -0.2);
-  const pilot = chibi('#c4473a', '');
+  const pilot = chibi('#c4473a', '', 'vest');
   pilot.scale.setScalar(0.72);
   pilot.position.set(0, 0.32, 0.2);
   pilot.add(box(0.32, 0.05, 0.06, '#f6ead0', 0, 0.52, 0.14, true));
@@ -454,6 +535,7 @@ function waterway() {
 
 function bar() {
   const group = shell('#3a2820', '#2a1c18', '#1c1412', 'tile');
+  wallPanels(group, '#4a2430');
   const counter = box(3.5, 0.9, 0.5, '#6a4030', 0, 0.48, -1.4);
   counter.userData.surface = 'marble';
   group.add(counter, trim(3.55, 0.045, 0.06, 0, 0.96, -1.12));
@@ -494,7 +576,7 @@ function bar() {
     const cushion = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 8), mat(i ? '#6a3848' : '#3a5044', 0.8));
     cushion.scale.y = 0.35;
     cushion.position.set(x, 0.46, -0.45);
-    const guest = chibi(i ? '#2a4a78' : '#2a5a40', i ? 'Patron' : 'Regular');
+    const guest = chibi(i ? '#2a4a78' : '#2a5a40', i ? 'Patron' : 'Regular', i ? 'suit' : 'vest');
     guest.position.set(x, 0.15, -0.15);
     guest.userData.sway = 0.15;
     guest.userData.cheer = i ? 'Patron: Another round!' : 'Regular: To the lounge!';
@@ -563,17 +645,22 @@ function casino() {
   group.add(box(0.12, 2.6, 7.2, '#2a1830', -4.05, 1.3, 0));
   group.add(box(0.12, 2.6, 7.2, '#2a1830', 4.05, 1.3, 0));
   group.add(box(8.2, 0.08, 4.4, '#1a1020', 0, 3.7, -1.4));
-  [-2.2, 0, 2.2].forEach((x, i) => {
-    const strip = box(0.12, 0.06, 5.4, i === 1 ? '#ffd56a' : '#ff4d8a', x, 2.5, -0.2, true);
-    const lamp = new THREE.PointLight(i === 1 ? '#ffd56a' : '#ff4d8a', 0.7, 4.5);
-    lamp.position.set(x, 2.3, 0);
-    group.add(strip, lamp);
-  });
-  const chandelier = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 6), glow('#fff1c4'));
-  chandelier.position.set(0, 2.25, 0.4);
-  const drop = new THREE.PointLight('#fff1c4', 1.3, 7);
-  drop.position.copy(chandelier.position);
-  group.add(chandelier, drop);
+  wallPanels(group, '#4a1830');
+  const cove = new THREE.Mesh(new THREE.TorusGeometry(2.35, 0.05, 8, 28), mat('#e2b34a', 0.28));
+  cove.rotation.x = Math.PI / 2;
+  cove.position.y = 2.32;
+  cove.userData.surface = 'gold';
+  const coveLight = new THREE.PointLight('#ffe6b0', 0.28, 5);
+  coveLight.position.set(0, 2.05, -0.2);
+  const pool = new THREE.Mesh(
+    new THREE.CircleGeometry(1.15, 20),
+    new THREE.MeshBasicMaterial({ color: '#ffd8a0', transparent: true, opacity: 0.32, depthWrite: false, blending: THREE.AdditiveBlending }),
+  );
+  pool.rotation.x = -Math.PI / 2;
+  pool.position.y = 0.04;
+  const floorGlow = new THREE.PointLight('#ffe0b0', 0.7, 4.5);
+  floorGlow.position.set(0, 0.55, 0.15);
+  group.add(cove, coveLight, pool, floorGlow);
   const zones = [
     [-2.05, 1.15, '#3a2860', '#d8c8ff', 'Moon Lounge'],
     [2.05, 1.15, '#5a3018', '#ffb060', 'Lantern Row'],
@@ -613,8 +700,8 @@ function casino() {
     ['#3a6ab0', 'Star', 'roller', 2.3, -0.6],
     ['#c4a15a', 'Pit', 'dealer', 1.4, -1.15],
   ];
-  for (const [color, name, kind, x, z] of roster) {
-    const who = chibi(color, '');
+  roster.forEach(([color, name, kind, x, z], index) => {
+    const who = chibi(color, '', ['dress', 'vest', 'suit'][index % 3]);
     if (kind === 'dealer' || kind === 'roller') {
       const brim = new THREE.Mesh(new THREE.CylinderGeometry(kind === 'roller' ? 0.16 : 0.26, kind === 'roller' ? 0.16 : 0.26, 0.04, 10), mat(kind === 'roller' ? '#f0d070' : '#1a120e'));
       brim.position.y = 1.16;
@@ -636,7 +723,7 @@ function casino() {
     who.userData.sway = 0;
     crowd.push(who);
     group.add(who);
-  }
+  });
   group.add(cabinet(-2.1, -1.55, '#ffd56a', 'Moon Reel', 'arcade-machine.glb'));
   group.add(cabinet(0.1, -1.7, '#ff9a4a', 'Lantern Drop', 'claw-machine.glb'));
   group.add(cabinet(2.15, -1.55, '#7fd0ff', 'Star Wheel', 'gambling-machine.glb'));
@@ -668,29 +755,130 @@ function shopSign(text, color) {
   return { mesh, lamp };
 }
 
-function rue(light) {
-  const group = shell('#d8d0c4', '#1c141c', '#120e16', 'marble');
-  const shops = light
-    ? [[-1.3, 'low-detail-building-a.glb', 'ATELIER', '#ff4d88'], [1.3, 'low-detail-building-b.glb', 'SOIE', '#f0d070']]
-    : [
-      [-2.15, 'low-detail-building-a.glb', 'ATELIER', '#ff4d88'],
-      [0, 'building-a.glb', 'SOIE', '#f0d070'],
-      [2.15, 'low-detail-building-c.glb', 'ORFEVRE', '#7fd0ff'],
-    ];
-  for (const [x, model, title, color] of shops) {
-    const front = new THREE.Group();
-    front.userData.kit = model;
-    front.position.set(x, 0, -1.7);
-    const awning = new THREE.Group();
-    awning.userData.kit = x === 0 ? 'detail-awning-wide.glb' : 'detail-awning.glb';
-    awning.position.set(x, 1.55, -0.85);
-    const sign = shopSign(title, color);
-    sign.mesh.position.set(x, 2.15, -1.15);
-    sign.lamp.position.set(x, 2.0, -0.7);
-    group.add(front, awning, sign.mesh, sign.lamp, trim(1.5, 0.04, 0.04, x, 0.08, -0.55));
+function stripeMat(a, b) {
+  const canvas = document.createElement('canvas');
+  canvas.width = 64;
+  canvas.height = 16;
+  const pen = canvas.getContext('2d');
+  for (let i = 0; i < 8; i += 1) {
+    pen.fillStyle = i % 2 ? a : b;
+    pen.fillRect(i * 8, 0, 8, 16);
   }
-  group.add(trim(6.4, 0.05, 0.05, 0, 0.04, 0.4));
-  group.userData.view = { pos: [0.1, 1.7, 3.4], look: [0, 1.15, -1.4] };
+  const map = new THREE.CanvasTexture(canvas);
+  map.wrapS = map.wrapT = THREE.RepeatWrapping;
+  return new THREE.MeshStandardMaterial({ map, roughness: 0.55 });
+}
+
+function shopFront(x, title, glowColor, stripeA, stripeB) {
+  const group = new THREE.Group();
+  group.add(box(1.85, 2.35, 0.16, '#f3eadc', 0, 1.2, 0));
+  const warm = new THREE.Mesh(new THREE.PlaneGeometry(1.15, 1.25), glow('#ffb56a'));
+  warm.position.set(0, 1.2, -0.02);
+  const glass = new THREE.Mesh(
+    new THREE.PlaneGeometry(1.2, 1.32),
+    new THREE.MeshPhysicalMaterial({ color: '#140e10', metalness: 0.15, roughness: 0.08, transparent: true, opacity: 0.38 }),
+  );
+  glass.position.set(0, 1.22, 0.12);
+  const lamp = new THREE.PointLight(glowColor, 0.45, 2.4);
+  lamp.position.set(0, 1.35, 0.45);
+  group.add(warm, glass, lamp, trim(1.28, 0.04, 0.04, 0, 1.9, 0.14), trim(1.28, 0.04, 0.04, 0, 0.54, 0.14));
+  group.add(trim(0.04, 1.36, 0.04, -0.62, 1.22, 0.14), trim(0.04, 1.36, 0.04, 0.62, 1.22, 0.14));
+  const awning = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.05, 0.72), stripeMat(stripeA, stripeB));
+  awning.position.set(0, 2.02, 0.42);
+  awning.rotation.x = 0.42;
+  const valance = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.1, 0.04), stripeMat(stripeB, stripeA));
+  valance.position.set(0, 1.86, 0.72);
+  group.add(awning, valance);
+  const sign = shopSign(title, glowColor);
+  sign.mesh.position.set(0, 2.28, 0.2);
+  group.add(sign.mesh);
+  const doll = chibi(glowColor, '', 'dress');
+  doll.scale.setScalar(0.5);
+  doll.position.set(-0.22, 0.58, 0.08);
+  const shelf = box(0.7, 0.04, 0.16, '#e2b34a', 0.32, 0.85, 0.05);
+  shelf.userData.surface = 'gold';
+  group.add(doll, shelf);
+  [-0.05, 0.22, 0.42].forEach((dx, i) => {
+    const good = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.16, 8), mat(i === 1 ? '#c4473a' : '#f4efe6', 0.4));
+    good.position.set(dx, 0.96, 0.05);
+    group.add(good);
+  });
+  group.position.set(x, 0, -2.15);
+  return group;
+}
+
+function cafeSet(x, z) {
+  const group = new THREE.Group();
+  const top = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.04, 12), mat('#f4efe6', 0.45));
+  top.position.y = 0.62;
+  const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.58, 6), mat('#1c140e'));
+  leg.position.y = 0.3;
+  group.add(top, leg, trim(0.66, 0.02, 0.02, 0, 0.6, 0));
+  [-0.38, 0.38].forEach((dx) => {
+    const chair = new THREE.Group();
+    chair.add(box(0.22, 0.04, 0.22, '#6a3040', 0, 0.4, 0));
+    chair.add(box(0.22, 0.28, 0.04, '#6a3040', 0, 0.56, -0.1));
+    chair.position.x = dx;
+    group.add(chair);
+  });
+  const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.035, 0.06, 8), mat('#f7f1e6', 0.4));
+  cup.position.set(0.08, 0.68, 0);
+  group.add(cup);
+  group.position.set(x, 0, z);
+  return group;
+}
+
+function streetLamp(x, z) {
+  const group = new THREE.Group();
+  const post = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.045, 1.55, 6), mat('#1a140e'));
+  post.position.y = 0.78;
+  const globe = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 6), glow('#ffe0a0'));
+  globe.position.y = 1.62;
+  const light = new THREE.PointLight('#ffe0a0', 0.7, 4.2);
+  light.position.copy(globe.position);
+  group.add(post, globe, light);
+  group.position.set(x, 0, z);
+  return group;
+}
+
+function rue(light) {
+  const group = new THREE.Group();
+  group.add(lights('#fff0dc'));
+  const floor = box(8.2, 0.1, 7.2, '#d8d0c4', 0, -0.05, 0);
+  floor.userData.surface = 'marble';
+  group.add(floor);
+  group.add(box(0.14, 2.8, 7.2, '#2a2428', -4.05, 1.4, 0));
+  group.add(box(0.14, 2.8, 7.2, '#2a2428', 4.05, 1.4, 0));
+  group.add(box(8.2, 2.8, 0.14, '#2a2428', 0, 1.4, -3.5));
+  wallPanels(group, '#6a3044');
+  const shops = light
+    ? [[-1.35, 'ATELIER', '#ff4d88', '#f4efe6', '#c4473a'], [1.35, 'SOIE', '#f0d070', '#1a3a5c', '#f4efe6']]
+    : [
+      [-2.15, 'ATELIER', '#ff4d88', '#f4efe6', '#c4473a'],
+      [0, 'SOIE', '#f0d070', '#1a3a5c', '#f4efe6'],
+      [2.15, 'ORFEVRE', '#7fd0ff', '#14243a', '#e2b34a'],
+    ];
+  for (const [x, title, glowColor, stripeA, stripeB] of shops) group.add(shopFront(x, title, glowColor, stripeA, stripeB));
+  const glassRoof = new THREE.MeshPhysicalMaterial({
+    color: '#d5e8f6', metalness: 0.04, roughness: 0.12, transparent: true, opacity: 0.28, side: THREE.DoubleSide,
+  });
+  const slopeL = new THREE.Mesh(new THREE.PlaneGeometry(2.5, 5.6), glassRoof);
+  slopeL.position.set(-0.95, 2.85, -0.5);
+  slopeL.rotation.z = 0.55;
+  const slopeR = new THREE.Mesh(new THREE.PlaneGeometry(2.5, 5.6), glassRoof);
+  slopeR.position.set(0.95, 2.85, -0.5);
+  slopeR.rotation.z = -0.55;
+  group.add(slopeL, slopeR);
+  for (let i = 0; i < 5; i += 1) {
+    const rib = new THREE.Mesh(new THREE.TorusGeometry(1.7, 0.028, 6, 18, Math.PI), mat('#e2b34a', 0.28));
+    rib.position.set(0, 2.15, -2.3 + i * 1.05);
+    rib.userData.surface = 'gold';
+    group.add(rib);
+  }
+  group.add(streetLamp(-2.55, 1.7), streetLamp(2.55, 1.55));
+  group.add(cafeSet(1.35, 1.15));
+  if (!light) group.add(cafeSet(-1.7, 0.85));
+  group.userData.view = { pos: [0.15, 1.55, 3.2], look: [0, 1.25, -1.5] };
   return group;
 }
 

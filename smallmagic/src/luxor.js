@@ -42,8 +42,10 @@ function makeTemple() {
         float up = clamp(d.y * 0.5 + 0.5, 0.0, 1.0);
         vec3 col = mix(vec3(0.10, 0.04, 0.18), vec3(0.28, 0.12, 0.42), pow(up, 0.65));
         col = mix(col, vec3(0.55, 0.18, 0.22), smoothstep(0.0, 0.18, d.y) * 0.35);
-        float star = step(0.992, h(floor(d.xy * 90.0)));
-        col += vec3(1.0, 0.92, 0.75) * star;
+        vec2 cell = floor(d.xy * 26.0);
+        vec2 f = fract(d.xy * 26.0) - 0.5;
+        float star = smoothstep(0.12, 0.0, length(f)) * step(0.972, h(cell));
+        col += vec3(1.0, 0.9, 0.75) * star * 0.45;
         gl_FragColor = vec4(col, 1.0);
       }`,
   }));
@@ -111,11 +113,43 @@ function makeTemple() {
   );
   pyramid.add(edges);
   const beam = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.06, 0.2, 7, 8, 1, true),
-    new THREE.MeshBasicMaterial({ color: '#f3d27a', transparent: true, opacity: 0.8, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending }),
+    new THREE.CylinderGeometry(0.22, 0.7, 5.5, 12, 1, true),
+    new THREE.MeshBasicMaterial({ color: '#f0d090', transparent: true, opacity: 0.16, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending }),
   );
-  beam.position.y = 6.4;
+  beam.position.y = 5.6;
   group.add(beam);
+  const goldShaft = new THREE.MeshStandardMaterial({ color: '#e2b34a', metalness: 1, roughness: 0.28, envMapIntensity: 1 });
+  for (let i = 0; i < 4; i += 1) {
+    const angle = (i / 4) * Math.PI * 2 + 0.4;
+    const obelisk = new THREE.Group();
+    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.13, 1.2, 4), goldShaft);
+    shaft.position.y = 0.6;
+    shaft.userData.surface = 'gold';
+    const cap = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.28, 4), goldShaft);
+    cap.position.y = 1.32;
+    cap.userData.surface = 'gold';
+    obelisk.add(shaft, cap);
+    obelisk.position.set(Math.cos(angle) * 4.4, 0, Math.sin(angle) * 4.4);
+    group.add(obelisk);
+  }
+  for (let i = 0; i < 4; i += 1) {
+    const angle = (i / 4) * Math.PI * 2;
+    const palm = new THREE.Group();
+    const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.18, 0.28, 8), new THREE.MeshStandardMaterial({ color: '#6a4030', roughness: 0.7 }));
+    pot.position.y = 0.16;
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.07, 0.7, 6), new THREE.MeshStandardMaterial({ color: '#8a6840', roughness: 0.75 }));
+    trunk.position.y = 0.55;
+    palm.add(pot, trunk);
+    for (let frond = 0; frond < 5; frond += 1) {
+      const leaf = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.5, 4), new THREE.MeshStandardMaterial({ color: '#2f6a3a', roughness: 0.7 }));
+      leaf.position.set(0, 0.95, 0);
+      leaf.rotation.z = 1.05;
+      leaf.rotation.y = frond * (Math.PI * 2 / 5);
+      palm.add(leaf);
+    }
+    palm.position.set(Math.cos(angle) * 7.2, 0, Math.sin(angle) * 7.2);
+    group.add(palm);
+  }
   return group;
 }
 
