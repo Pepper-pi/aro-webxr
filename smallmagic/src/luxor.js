@@ -1,11 +1,15 @@
-// Pepper, standing a step in front of you. AvatarSample A, default outfit. Not CC0.
+// Pepper, standing a step in front of you. AvatarSample A. Not CC0.
+// Cardigan keeps the sample clothes. Base is a plain fitted bodysuit on the same body.
 // Idle and greet are the Quaternius clips already in public/hearth/motion (CC0). No Mixamo.
 import * as THREE from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
 const HIGH = 'figure/hires/AvatarSample_A_High.vrm';
 const PHONE = 'figure/hires/AvatarSample_A_Phone.vrm';
+const OUTFIT_KEY = 'luxor-outfit';
 
 const STAND = 2.4;
+const FRAME = 1.72;
 
 function warmSkin(vrm) {
   vrm.scene.traverse((obj) => {
@@ -43,25 +47,58 @@ function makeTemple() {
       }`,
   }));
   group.add(sky);
-  const glow = new THREE.Mesh(
-    new THREE.CircleGeometry(16, 48),
-    new THREE.MeshBasicMaterial({ color: '#07060e' }),
+  const plaza = new THREE.Mesh(
+    new THREE.CircleGeometry(14, 72),
+    new THREE.MeshPhysicalMaterial({ color: '#0c0a12', metalness: 0.82, roughness: 0.24, envMapIntensity: 0.9 }),
   );
-  glow.rotation.x = -Math.PI / 2;
-  glow.position.y = 0.01;
-  group.add(glow);
-  const gold = new THREE.Mesh(
-    new THREE.RingGeometry(2.4, 2.55, 48),
+  plaza.name = 'luxor-plaza';
+  plaza.rotation.x = -Math.PI / 2;
+  plaza.position.y = 0.01;
+  group.add(plaza);
+  const rim = new THREE.Mesh(
+    new THREE.RingGeometry(12.6, 12.82, 72),
     new THREE.MeshBasicMaterial({ color: '#e6c27a', side: THREE.DoubleSide }),
   );
-  gold.rotation.x = -Math.PI / 2;
-  gold.position.y = 0.02;
-  group.add(gold);
-  const pyramid = new THREE.Mesh(
-    new THREE.ConeGeometry(2.2, 3.1, 4),
-    new THREE.MeshBasicMaterial({ color: '#140810', transparent: true, opacity: 0.86 }),
+  rim.rotation.x = -Math.PI / 2;
+  rim.position.y = 0.02;
+  group.add(rim);
+  const inlay = new THREE.Mesh(
+    new THREE.RingGeometry(1.7, 1.84, 4),
+    new THREE.MeshBasicMaterial({ color: '#f0d070', side: THREE.DoubleSide }),
   );
-  pyramid.position.y = 1.55;
+  inlay.rotation.x = -Math.PI / 2;
+  inlay.rotation.z = Math.PI / 4;
+  inlay.position.y = 0.025;
+  group.add(inlay);
+  const ring = new THREE.Mesh(
+    new THREE.RingGeometry(2.55, 2.7, 64),
+    new THREE.MeshBasicMaterial({ color: '#e6c27a', side: THREE.DoubleSide }),
+  );
+  ring.rotation.x = -Math.PI / 2;
+  ring.position.y = 0.025;
+  group.add(ring);
+  const wash = new THREE.Mesh(
+    new THREE.CircleGeometry(3.4, 48),
+    new THREE.MeshBasicMaterial({ color: '#e6c27a', transparent: true, opacity: 0.18, depthWrite: false, blending: THREE.AdditiveBlending }),
+  );
+  wash.rotation.x = -Math.PI / 2;
+  wash.position.y = 0.03;
+  group.add(wash);
+  const pyramid = new THREE.Mesh(
+    new THREE.ConeGeometry(2.35, 3.3, 4),
+    new THREE.MeshPhysicalMaterial({
+      color: '#07060c',
+      metalness: 0.72,
+      roughness: 0.08,
+      transmission: 0.06,
+      thickness: 0.4,
+      clearcoat: 1,
+      clearcoatRoughness: 0.05,
+      envMapIntensity: 1.5,
+    }),
+  );
+  pyramid.name = 'luxor-pyramid';
+  pyramid.position.y = 1.65;
   pyramid.rotation.y = -0.6;
   group.add(pyramid);
   const edges = new THREE.LineSegments(
@@ -128,6 +165,15 @@ export function createLuxor(scene, camera, renderer, ar, lightOf, world) {
   const stage = makeStage();
   const temple = makeTemple();
   scene.add(stage, temple);
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  const env = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+  pmrem.dispose();
+  temple.traverse((obj) => {
+    const mats = [].concat(obj.material || []);
+    for (const material of mats) {
+      if (material.isMeshPhysicalMaterial) material.envMap = env;
+    }
+  });
   const gaze = new THREE.Object3D();
   gaze.name = 'luxor-gaze';
   scene.add(gaze);
@@ -138,6 +184,10 @@ export function createLuxor(scene, camera, renderer, ar, lightOf, world) {
   let menuOpen = false;
 
   const button = document.getElementById('luxor');
+  const outfitBtn = document.getElementById('luxorOutfit');
+  let outfit = 'cardigan';
+  try { outfit = localStorage.getItem(OUTFIT_KEY) === 'base' ? 'base' : 'cardigan'; } catch { /* keep the sample look */ }
+  let slots = [];
   let vrm = null;
   let mixer = null;
   let idle = null;
@@ -163,6 +213,76 @@ export function createLuxor(scene, camera, renderer, ar, lightOf, world) {
     button.textContent = 'Luxor';
   }
 
+  function paintOutfit() {
+    if (!outfitBtn) return;
+    outfitBtn.hidden = !(on && !menuOpen);
+    outfitBtn.textContent = outfit === 'base' ? 'Outfit · Base' : 'Outfit · Cardigan';
+    outfitBtn.setAttribute('aria-pressed', outfit === 'base' ? 'true' : 'false');
+  }
+
+  function setSlot(mesh, index, material) {
+    if (Array.isArray(mesh.material)) {
+      const next = mesh.material.slice();
+      next[index] = material;
+      mesh.material = next;
+    } else mesh.material = material;
+  }
+
+  function suitMaterial() {
+    const suit = new THREE.MeshStandardMaterial({
+      color: '#4a3d62',
+      roughness: 0.74,
+      metalness: 0.02,
+    });
+    suit.name = 'luxor-bodysuit';
+    suit.skinning = true;
+    return suit;
+  }
+
+  function bindOutfit(model) {
+    slots = [];
+    model.scene.traverse((obj) => {
+      if (!obj.isMesh) return;
+      [].concat(obj.material || []).forEach((material, index) => {
+        const name = material.name || '';
+        if (/CLOTH/i.test(name)) slots.push({ mesh: obj, index, material, cloth: true });
+        else if (/outline/i.test(name)) return;
+        else if (/Body_00_SKIN/i.test(name)) slots.push({ mesh: obj, index, material, cloth: false, suit: suitMaterial() });
+      });
+    });
+    applyOutfit();
+  }
+
+  function applyOutfit() {
+    for (const slot of slots) {
+      if (slot.cloth) slot.material.visible = outfit !== 'base';
+      else setSlot(slot.mesh, slot.index, outfit === 'base' ? slot.suit : slot.material);
+    }
+  }
+
+  function chooseOutfit(next) {
+    outfit = next === 'base' || next === 'cardigan' ? next : (outfit === 'base' ? 'cardigan' : 'base');
+    try { localStorage.setItem(OUTFIT_KEY, outfit); } catch { /* the button still swaps this visit */ }
+    if (vrm) applyOutfit();
+    paintOutfit();
+  }
+
+  function levelHead() {
+    const human = vrm?.humanoid;
+    if (!human) return;
+    for (const name of ['head', 'neck']) {
+      const bone = human.getRawBoneNode(name);
+      if (!bone) continue;
+      bone.rotation.x = 0;
+      bone.rotation.z = 0;
+    }
+    if (react <= 0) return;
+    for (const name of ['spine', 'chest', 'upperChest']) {
+      const bone = human.getRawBoneNode(name);
+      if (bone) bone.rotation.x *= 0.2;
+    }
+  }
+
   async function ensure() {
     if (vrm) return vrm;
     if (loading) return loading;
@@ -185,6 +305,7 @@ export function createLuxor(scene, camera, renderer, ar, lightOf, world) {
         }
       });
       warmSkin(vrm);
+      bindOutfit(vrm);
       const box = new THREE.Box3().setFromObject(vrm.scene);
       const height = box.getSize(new THREE.Vector3()).y || 1.6;
       if (height > 0.3 && height < 20) vrm.scene.scale.setScalar(1.55 / height);
@@ -200,16 +321,16 @@ export function createLuxor(scene, camera, renderer, ar, lightOf, world) {
       const motion = new GLTFLoader();
       motion.register((parser) => new VRMAnimationLoaderPlugin(parser));
       mixer = new THREE.AnimationMixer(vrm.scene);
-      const take = async (name) => {
+      const take = async (name, stillHead) => {
         const clipFile = await motion.loadAsync(new URL(`hearth/motion/${name}`, document.baseURI).href);
         const data = clipFile.userData.vrmAnimations?.[0];
         if (!data) return null;
         const clip = createVRMAnimationClip(data, vrm);
-        const action = mixer.clipAction(clip);
-        return action;
+        if (stillHead) clip.tracks = clip.tracks.filter((track) => !/head|neck|lookAt|lookat/i.test(track.name));
+        return mixer.clipAction(clip);
       };
       idle = await take('Idle_Loop.vrma');
-      greet = await take('Interact.vrma');
+      greet = await take('Interact.vrma', true);
       if (idle) {
         idle.setLoop(THREE.LoopRepeat, Infinity);
         idle.play();
@@ -254,8 +375,8 @@ export function createLuxor(scene, camera, renderer, ar, lightOf, world) {
     const yaw = host ? host.yaw : 0;
     const fx = Math.sin(yaw);
     const fz = Math.cos(yaw);
-    camera.position.set(p.x - fx * STAND, p.y + 1.55, p.z - fz * STAND);
-    camera.lookAt(p.x, p.y + 1.2, p.z);
+    camera.position.set(p.x - fx * FRAME, p.y + 0.86, p.z - fz * FRAME);
+    camera.lookAt(p.x, p.y + 0.78, p.z);
   }
 
   function faceUser() {
@@ -264,7 +385,7 @@ export function createLuxor(scene, camera, renderer, ar, lightOf, world) {
     vrm.scene.position.set(0, vrm.scene.position.y, 0);
     vrm.scene.lookAt(face.x, root.position.y + vrm.scene.position.y, face.z);
     vrm.scene.rotateY(Math.PI);
-    gaze.position.copy(camera.position);
+    gaze.position.set(camera.position.x, root.position.y + 1.42, camera.position.z);
   }
 
   function reactNow() {
@@ -293,6 +414,7 @@ export function createLuxor(scene, camera, renderer, ar, lightOf, world) {
     hemi.visible = on;
     sun.visible = on;
     paintButton();
+    paintOutfit();
     if (!on) {
       root.visible = menuOpen;
       stage.visible = false;
@@ -332,6 +454,8 @@ export function createLuxor(scene, camera, renderer, ar, lightOf, world) {
   function showMenu(next) {
     menuOpen = !!next;
     if (menuEl) menuEl.hidden = !menuOpen;
+    document.body.classList.toggle('luxor-menu', menuOpen);
+    paintOutfit();
     if (roomEl) roomEl.hidden = true;
     temple.visible = menuOpen;
     if (world?.root) world.root.visible = !menuOpen && !ar.on;
@@ -388,7 +512,7 @@ export function createLuxor(scene, camera, renderer, ar, lightOf, world) {
         face.set(camera.position.x, 0, camera.position.z);
         vrm.scene.lookAt(face.x, vrm.scene.position.y, face.z);
         vrm.scene.rotateY(Math.PI);
-        gaze.position.copy(camera.position);
+        gaze.position.set(camera.position.x, root.position.y + 1.42, camera.position.z);
       }
     } else if (on && vrm) {
       if (!placed) place();
@@ -416,7 +540,14 @@ export function createLuxor(scene, camera, renderer, ar, lightOf, world) {
     if (react > 0) react = Math.max(0, react - dt);
     mixer?.update(dt);
     vrm.update(dt);
+    levelHead();
   }
+
+  outfitBtn?.addEventListener('pointerup', (event) => {
+    chooseOutfit();
+    event.preventDefault();
+    event.stopPropagation();
+  });
 
   paintButton();
 
@@ -425,5 +556,6 @@ export function createLuxor(scene, camera, renderer, ar, lightOf, world) {
     get ready() { return !!vrm; },
     get root() { return root; },
     set, update, seal, react: reactNow, menu() { showMenu(!menuOpen); }, get menuOpen() { return menuOpen; },
+    outfit: chooseOutfit, get outfitName() { return outfit; },
   };
 }
