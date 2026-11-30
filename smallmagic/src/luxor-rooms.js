@@ -232,17 +232,25 @@ function theater() {
   const screen = new THREE.Mesh(new THREE.PlaneGeometry(2.8, 1.45), glow('#efe6ff'));
   screen.position.set(0, 1.65, -3.4);
   group.add(screen);
-  group.add(box(0.35, 2.2, 0.2, '#6a1830', -1.9, 1.2, -2.6));
-  group.add(box(0.35, 2.2, 0.2, '#6a1830', 1.9, 1.2, -2.6));
-  const stageLamp = new THREE.PointLight('#ffe6c0', 1.4, 6);
-  stageLamp.position.set(0, 2.3, -1.4);
-  group.add(stageLamp);
+  const curtainL = box(1.35, 2.15, 0.08, '#7a1830', -0.2, 1.35, -2.55);
+  const curtainR = box(1.35, 2.15, 0.08, '#7a1830', 0.2, 1.35, -2.55);
+  const spot = new THREE.Mesh(
+    new THREE.ConeGeometry(0.85, 1.7, 14, 1, true),
+    new THREE.MeshBasicMaterial({ color: '#fff1c0', transparent: true, opacity: 0.28, side: THREE.DoubleSide, depthWrite: false }),
+  );
+  spot.position.set(0, 1.85, -2.05);
+  spot.rotation.x = Math.PI;
+  const stageLamp = new THREE.SpotLight('#fff1c0', 3, 6, 0.45, 0.4);
+  stageLamp.position.set(0, 2.55, -1.2);
+  stageLamp.target.position.set(0, 1.1, -2.05);
+  group.add(curtainL, curtainR, spot, stageLamp, stageLamp.target);
+  group.userData.curtains = [curtainL, curtainR];
   for (let row = 0; row < 3; row += 1) {
     for (let seat = 0; seat < 5; seat += 1) {
       group.add(box(0.4, 0.36, 0.38, row === 1 ? '#7a2840' : '#4a2434', -1.6 + seat * 0.8, 0.2, 0.15 + row * 0.7));
     }
   }
-  group.userData.view = { pos: [0.2, 1.7, 3.1], look: [0, 1.2, -1.6] };
+  group.userData.view = { pos: [0.15, 1.7, 2.8], look: [0, 1.25, -1.8], pepper: [0, 0.55, -2.05] };
   return group;
 }
 
@@ -337,19 +345,35 @@ function waterway() {
   arch.position.set(0, 1.05, 0.15);
   group.add(deck, railL, railR, arch);
   const boat = new THREE.Group();
-  const hull = new THREE.Mesh(new THREE.SphereGeometry(0.42, 12, 8), mat('#1a120e'));
-  hull.scale.set(0.62, 0.28, 2.15);
-  const prow = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.7, 7), mat('#1a120e'));
+  const hull = new THREE.Mesh(new THREE.SphereGeometry(0.55, 16, 12), mat('#0c0a0e'));
+  hull.scale.set(0.5, 0.2, 2.35);
+  const prow = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.9, 8), mat('#0c0a0e'));
   prow.rotation.x = -Math.PI / 2;
-  prow.position.z = 1.05;
-  const stripeA = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.7, 5), mat('#f0d070'));
-  stripeA.position.set(0.15, 0.7, 0.1);
-  stripeA.rotation.z = 0.4;
-  const stripeB = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.7, 5), mat('#c4473a'));
-  stripeB.position.set(0.15, 1.15, 0.28);
-  stripeB.rotation.z = 0.4;
-  boat.add(hull, prow, stripeA, stripeB);
-  boat.position.set(0.55, 0.22, -1.35);
+  prow.rotation.z = 0.55;
+  prow.position.set(0, 0.22, 1.35);
+  const stern = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.7, 8), mat('#0c0a0e'));
+  stern.rotation.x = Math.PI / 2;
+  stern.rotation.z = -0.4;
+  stern.position.set(0, 0.18, -1.25);
+  const seat = new THREE.Mesh(new THREE.SphereGeometry(0.18, 8, 6), mat('#7a2438', 0.8));
+  seat.scale.set(1.2, 0.35, 0.7);
+  seat.position.set(0, 0.16, -0.2);
+  const pilot = chibi('#c4473a', '');
+  pilot.scale.setScalar(0.72);
+  pilot.position.set(0, 0.02, 0.45);
+  pilot.add(box(0.32, 0.05, 0.06, '#f6ead0', 0, 0.52, 0.14, true));
+  const poleGold = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.9, 5), mat('#f0d070'));
+  poleGold.position.set(0.28, 0.85, 0.55);
+  poleGold.rotation.z = 0.45;
+  const poleRed = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.7, 5), mat('#c4473a'));
+  poleRed.position.set(0.48, 1.25, 0.7);
+  poleRed.rotation.z = 0.45;
+  boat.add(
+    hull, prow, stern, seat, pilot, poleGold, poleRed,
+    box(0.04, 0.04, 2.3, '#f0d070', -0.28, 0.1, 0, true),
+    box(0.04, 0.04, 2.3, '#f0d070', 0.28, 0.1, 0, true),
+  );
+  boat.position.set(0.02, 0.2, 1.35);
   group.add(boat);
   [-2.15, 2.15].forEach((x, i) => {
     const z = i ? -1.5 : 1.3;
@@ -381,9 +405,20 @@ function bar() {
     back.position.copy(bottle.position);
     group.add(bottle, back);
   }
-  const neon = box(1.6, 0.28, 0.06, '#ff5a8a', 0, 2.25, -3.35, true);
-  const neonLight = new THREE.PointLight('#ff5a8a', 0.8, 4);
-  neonLight.position.set(0, 2.1, -2.4);
+  const sign = document.createElement('canvas');
+  sign.width = 640;
+  sign.height = 140;
+  const ink = sign.getContext('2d');
+  ink.fillStyle = '#2a0616';
+  ink.fillRect(0, 0, 640, 140);
+  ink.fillStyle = '#ff4d88';
+  ink.font = '72px Georgia';
+  ink.textAlign = 'center';
+  ink.fillText('LUXOR LOUNGE', 320, 92);
+  const neon = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 0.48), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(sign) }));
+  neon.position.set(0, 2.58, -3.42);
+  const neonLight = new THREE.PointLight('#ff5a8a', 0.45, 3.2);
+  neonLight.position.set(0, 2.35, -2.9);
   group.add(neon, neonLight);
   [-1.15, 1.15].forEach((x, i) => {
     const stool = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.42, 10), mat('#2a2018'));
@@ -393,11 +428,13 @@ function bar() {
     cushion.position.set(x, 0.46, -0.45);
     const guest = chibi(i ? '#2a4a78' : '#2a5a40', i ? 'Patron' : 'Regular');
     guest.position.set(x, 0.15, -0.15);
+    guest.userData.sway = 0.15;
+    guest.userData.cheer = i ? 'Patron: Another round!' : 'Regular: To the lounge!';
     group.add(stool, cushion, guest);
   });
   group.add(box(1.5, 0.9, 0.7, '#4a2830', -2.5, 0.5, 0.8));
   group.add(box(1.5, 0.35, 0.7, '#6a3840', -2.5, 1.05, 0.8));
-  group.userData.view = { pos: [0.05, 1.82, 2.05], look: [0, 1.7, -1.9], pepper: [0, 0.78, -2.05] };
+  group.userData.view = { pos: [0.1, 1.62, 2.85], look: [0, 1.35, -1.8], pepper: [0, 0.62, -2.05] };
   group.userData.bar = true;
   return group;
 }
@@ -458,21 +495,72 @@ function casino() {
   const drop = new THREE.PointLight('#fff1c4', 1.3, 7);
   drop.position.copy(chandelier.position);
   group.add(chandelier, drop);
-  [[0, '#ff5a7a', 1.7], [2.2, '#4aa0ff', 1.25], [-2.2, '#46c46a', 1.2]].forEach(([x, color, r]) => {
-    const zone = new THREE.Mesh(new THREE.RingGeometry(r - 0.08, r, 28), new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide }));
-    zone.rotation.x = -Math.PI / 2;
-    zone.position.set(x, 0.03, 0.3);
-    group.add(zone);
-  });
-  group.add(cabinet(-2.1, -1.6, '#ffd56a', 'Moon Reel'));
-  group.add(cabinet(0, -1.85, '#ff9a4a', 'Lantern Drop'));
-  group.add(cabinet(2.1, -1.6, '#7fd0ff', 'Star Wheel'));
-  const dealer = chibi('#8a2434', 'Dealer');
-  dealer.position.set(-1.3, 0, 0.7);
-  const guest = chibi('#2a4a78', 'Guest');
-  guest.position.set(1.5, 0, 0.5);
-  group.add(dealer, guest);
-  group.userData.view = { pos: [0.2, 2.15, 3.3], look: [0, 1.0, -0.8] };
+  const zones = [
+    [-2.05, 1.15, '#3a2860', '#d8c8ff', 'Moon Lounge'],
+    [2.05, 1.15, '#5a3018', '#ffb060', 'Lantern Row'],
+    [-2.05, -0.85, '#143848', '#7fd0c8', 'High Tide'],
+    [2.05, -0.85, '#1a2858', '#9fd0ff', 'Star Pit'],
+  ];
+  const crowd = [];
+  for (const [x, z, floorColor, signColor, title] of zones) {
+    const pad = new THREE.Mesh(new THREE.BoxGeometry(3.3, 0.04, 2.2), mat(floorColor, 0.8));
+    pad.position.set(x, 0.04, z);
+    const canvas = document.createElement('canvas');
+    canvas.width = 512;
+    canvas.height = 96;
+    const pen = canvas.getContext('2d');
+    pen.fillStyle = '#140c18';
+    pen.fillRect(0, 0, 512, 96);
+    pen.fillStyle = signColor;
+    pen.font = '42px Georgia';
+    pen.textAlign = 'center';
+    pen.fillText(title, 256, 62);
+    const board = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 0.28), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(canvas) }));
+    board.position.set(x, 1.55, z + 0.95);
+    group.add(pad, board);
+    const lamp = new THREE.PointLight(signColor, 0.35, 3);
+    lamp.position.set(x, 1.5, z);
+    group.add(lamp);
+  }
+  const roster = [
+    ['#8a2434', 'Dealer', 'dealer', -2.3, 1.2],
+    ['#f0d070', 'Roller', 'roller', -1.5, 0.7],
+    ['#1a1a1a', 'Server', 'server', 2.2, 1.3],
+    ['#e08a32', 'Lantern', 'server', 1.5, 0.75],
+    ['#e6d2a0', 'Tourist', 'tourist', -2.2, -0.7],
+    ['#2a6a58', 'Tide', 'tourist', -1.4, -1.2],
+    ['#3a6ab0', 'Star', 'roller', 2.3, -0.6],
+    ['#c4a15a', 'Pit', 'dealer', 1.4, -1.15],
+  ];
+  for (const [color, name, kind, x, z] of roster) {
+    const who = chibi(color, '');
+    if (kind === 'dealer' || kind === 'roller') {
+      const brim = new THREE.Mesh(new THREE.CylinderGeometry(kind === 'roller' ? 0.16 : 0.26, kind === 'roller' ? 0.16 : 0.26, 0.04, 10), mat(kind === 'roller' ? '#f0d070' : '#1a120e'));
+      brim.position.y = 1.16;
+      const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, kind === 'roller' ? 0.28 : 0.14, 8), mat(kind === 'roller' ? '#f0d070' : '#1a120e'));
+      crown.position.y = 1.26;
+      who.add(brim, crown);
+    } else if (kind === 'tourist') {
+      const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.03, 10), mat('#e6d2a0'));
+      brim.position.y = 1.16;
+      const cone = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.18, 8), mat('#e6d2a0'));
+      cone.position.y = 1.28;
+      who.add(brim, cone);
+    } else {
+      const tray = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.02, 8), glow('#f0d070'));
+      tray.position.set(0.26, 0.72, 0.08);
+      who.add(tray);
+    }
+    who.position.set(x, 0, z);
+    who.userData.sway = 0;
+    crowd.push(who);
+    group.add(who);
+  }
+  group.add(cabinet(-2.1, -1.55, '#ffd56a', 'Moon Reel'));
+  group.add(cabinet(0.1, -1.7, '#ff9a4a', 'Lantern Drop'));
+  group.add(cabinet(2.15, -1.55, '#7fd0ff', 'Star Wheel'));
+  group.userData.crowd = crowd;
+  group.userData.view = { pos: [0.1, 2.7, 4.1], look: [0, 0.7, -0.2] };
   return group;
 }
 
@@ -506,7 +594,10 @@ export function createLuxorRooms() {
       root.visible = true;
       if (current) current.visible = false;
       current = made[name] || null;
-      if (current) current.visible = true;
+      if (current) {
+        current.visible = true;
+        if (current.userData.curtains) current.userData.curtainAt = null;
+      }
       return current?.userData.view || null;
     },
     hide() {
@@ -516,7 +607,35 @@ export function createLuxorRooms() {
     },
     tick(t) {
       if (water?.material?.uniforms?.uTime) water.material.uniforms.uTime.value = t;
-      if (boat) boat.position.y = 0.22 + Math.sin(t * 1.3) * 0.045;
+      if (boat) {
+        boat.position.y = 0.2 + Math.sin(t * 1.4) * 0.04;
+        boat.position.z = 1.35 + Math.sin(t * 0.28) * 0.7;
+        boat.rotation.z = Math.sin(t * 0.9) * 0.03;
+      }
+      const room = current;
+      if (!room) return;
+      room.traverse((obj) => {
+        if (obj.userData?.sway == null) return;
+        const base = obj.userData.baseY ?? obj.userData.sway;
+        if (obj.userData.baseY == null) obj.userData.baseY = obj.position.y;
+        obj.position.y = obj.userData.baseY + Math.sin(t * 1.8 + obj.position.x) * 0.045;
+        obj.rotation.z = Math.sin(t * 0.9 + obj.position.z) * 0.07;
+      });
+      const curtains = room.userData.curtains;
+      if (curtains) {
+        if (room.userData.curtainAt == null) room.userData.curtainAt = t;
+        const k = Math.min(1, (t - room.userData.curtainAt) / 1.4);
+        curtains[0].position.x = -0.15 - k * 1.2;
+        curtains[1].position.x = 0.15 + k * 1.2;
+      }
+    },
+    cheer() {
+      if (!current) return '';
+      let line = '';
+      current.traverse((obj) => {
+        if (obj.userData?.cheer) line = obj.userData.cheer;
+      });
+      return line;
     },
   };
 }

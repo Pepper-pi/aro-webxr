@@ -211,6 +211,9 @@ export function createLuxor(scene, camera, renderer, ar, lightOf, world) {
   let drink = 0;
   let sips = 0;
   let pour = 0;
+  let serve = 0;
+  let served = false;
+  let cheerClock = 0;
   let helloFor = 0;
   let glass = null;
   const COIN_KEY = 'luxor-coins';
@@ -682,13 +685,27 @@ export function createLuxor(scene, camera, renderer, ar, lightOf, world) {
     glass.quaternion.copy(camera.quaternion);
   }
 
+  function holdSpot() {
+    camera.getWorldDirection(ahead);
+    const right = new THREE.Vector3().crossVectors(ahead, camera.up).normalize();
+    const hold = camera.position.clone().addScaledVector(ahead, 0.62).addScaledVector(right, -0.16);
+    hold.y -= 0.16;
+    return hold;
+  }
+
+  function handSpot() {
+    const feet = root.position;
+    return new THREE.Vector3(feet.x + 0.22, feet.y + 1.02, feet.z + 0.28);
+  }
+
   function orderDrink() {
-    drink = 8;
-    sips += 1;
-    pour = 1.6;
+    if (serve > 0 && serve < 1.75) return;
+    serve = 0.001;
+    served = false;
+    pour = 1;
     if (!glass) glass = makeGlass();
-    placeGlass();
-    paintSips();
+    glass.visible = true;
+    glass.position.copy(handSpot());
   }
 
   menuEl?.addEventListener('click', (event) => {
@@ -736,8 +753,31 @@ export function createLuxor(scene, camera, renderer, ar, lightOf, world) {
           if (el) el.hidden = true;
         }
       }
-      if (pour > 0) pour = Math.max(0, pour - dt);
-      placeGlass();
+      if (rooms.name === 'Bar') {
+        cheerClock += dt;
+        if (cheerClock > 4.2) {
+          cheerClock = 0;
+          const line = rooms.cheer();
+          if (line) showHello(line);
+        }
+      } else cheerClock = 0;
+      if (serve > 0 && serve < 1.75) {
+        serve += dt;
+        pour = serve < 1 ? 1 : 0;
+        const hand = handSpot();
+        const hold = holdSpot();
+        if (!glass) glass = makeGlass();
+        glass.visible = true;
+        if (serve <= 1) glass.position.copy(hand);
+        else glass.position.lerpVectors(hand, hold, Math.min(1, (serve - 1) / 0.7));
+        glass.quaternion.copy(camera.quaternion);
+        if (serve >= 1.7 && !served) {
+          served = true;
+          drink = 8;
+          sips += 1;
+          paintSips();
+        }
+      } else if (sips > 0) placeGlass();
       if (drink > 0) {
         drink = Math.max(0, drink - dt);
         const k = drink / 8;
