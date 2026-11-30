@@ -3,6 +3,7 @@
 // Idle and greet are the Quaternius clips already in public/hearth/motion (CC0). No Mixamo.
 import * as THREE from 'three';
 import { createLuxorRooms } from './luxor-rooms.js';
+import { createLuxorKit } from './luxor-kit.js';
 
 const HIGH = 'figure/hires/AvatarSample_A_High.vrm';
 const PHONE = 'figure/hires/AvatarSample_A_Phone.vrm';
@@ -49,31 +50,35 @@ function makeTemple() {
   group.add(sky);
   const plaza = new THREE.Mesh(
     new THREE.CircleGeometry(14, 72),
-    new THREE.MeshPhysicalMaterial({ color: '#100c14', metalness: 0.22, roughness: 0.42, envMapIntensity: 0.35 }),
+    new THREE.MeshPhysicalMaterial({ color: '#c8c2b8', metalness: 0.08, roughness: 0.55, envMapIntensity: 0.4 }),
   );
   plaza.name = 'luxor-plaza';
   plaza.rotation.x = -Math.PI / 2;
   plaza.position.y = 0.01;
   group.add(plaza);
+  const gold = new THREE.MeshStandardMaterial({ color: '#e2b34a', metalness: 1, roughness: 0.28, envMapIntensity: 1, side: THREE.DoubleSide });
   const rim = new THREE.Mesh(
     new THREE.RingGeometry(12.6, 12.82, 72),
-    new THREE.MeshBasicMaterial({ color: '#e6c27a', side: THREE.DoubleSide }),
+    gold,
   );
+  rim.userData.surface = 'gold';
   rim.rotation.x = -Math.PI / 2;
   rim.position.y = 0.02;
   group.add(rim);
   const inlay = new THREE.Mesh(
     new THREE.RingGeometry(1.7, 1.84, 4),
-    new THREE.MeshBasicMaterial({ color: '#f0d070', side: THREE.DoubleSide }),
+    gold,
   );
+  inlay.userData.surface = 'gold';
   inlay.rotation.x = -Math.PI / 2;
   inlay.rotation.z = Math.PI / 4;
   inlay.position.y = 0.025;
   group.add(inlay);
   const ring = new THREE.Mesh(
     new THREE.RingGeometry(2.55, 2.7, 64),
-    new THREE.MeshBasicMaterial({ color: '#e6c27a', side: THREE.DoubleSide }),
+    gold,
   );
+  ring.userData.surface = 'gold';
   ring.rotation.x = -Math.PI / 2;
   ring.position.y = 0.025;
   group.add(ring);
@@ -87,13 +92,13 @@ function makeTemple() {
   const pyramid = new THREE.Mesh(
     new THREE.ConeGeometry(2.35, 3.3, 4),
     new THREE.MeshPhysicalMaterial({
-      color: '#050308',
-      metalness: 0.06,
-      roughness: 0.045,
-      clearcoat: 1,
-      clearcoatRoughness: 0.08,
-      reflectivity: 0.4,
-      envMapIntensity: 0.42,
+      color: '#07060c',
+      metalness: 0.18,
+      roughness: 0.11,
+      clearcoat: 0.65,
+      clearcoatRoughness: 0.2,
+      reflectivity: 0.45,
+      envMapIntensity: 0.48,
     }),
   );
   pyramid.name = 'luxor-pyramid';
@@ -200,7 +205,13 @@ export function createLuxor(scene, camera, renderer, ar, lightOf, world) {
   const gaze = new THREE.Object3D();
   gaze.name = 'luxor-gaze';
   scene.add(gaze);
-  const rooms = createLuxorRooms();
+  const phoneLight = matchMedia('(pointer: coarse)').matches || innerWidth < 820;
+  const rooms = createLuxorRooms(phoneLight);
+  const kit = createLuxorKit(renderer, phoneLight);
+  let dressed = false;
+  let envHeld = false;
+  let envSaved = null;
+  let envToken = 0;
   scene.add(rooms.root);
   const keep = new Set([root, stage, temple, rooms.root, hemi, sun, fill, fill.target, gaze, camera]);
   const menuEl = document.getElementById('luxorMenu');
@@ -608,6 +619,45 @@ export function createLuxor(scene, camera, renderer, ar, lightOf, world) {
     reactNow();
   }
 
+  function tuneGlass(tex) {
+    const pyramid = temple.getObjectByName('luxor-pyramid');
+    if (!pyramid?.material?.isMeshPhysicalMaterial) return;
+    if (tex) pyramid.material.envMap = tex;
+    pyramid.material.color.set('#07060c');
+    pyramid.material.roughness = 0.11;
+    pyramid.material.metalness = 0.18;
+    pyramid.material.envMapIntensity = 0.48;
+    pyramid.material.needsUpdate = true;
+  }
+
+  function useEnv(room) {
+    const token = ++envToken;
+    kit.envFor(room).then((tex) => {
+      if (token !== envToken || (!menuOpen && !on)) return;
+      if (!envHeld) {
+        envSaved = scene.environment || null;
+        envHeld = true;
+      }
+      scene.environment = tex;
+      if ('environmentIntensity' in scene) scene.environmentIntensity = room === 'Waterway' ? 0.85 : 0.4;
+      fill.intensity = 0.46;
+      hemi.intensity = 0.4;
+      sun.intensity = 0.3;
+      tuneGlass(tex);
+    }).catch((error) => console.warn('luxor env', error));
+    kit.whenReady(rooms.root, temple).then(() => { dressed = true; }).catch(() => {});
+  }
+
+  function clearEnv() {
+    if (!envHeld) return;
+    scene.environment = envSaved;
+    if ('environmentIntensity' in scene) scene.environmentIntensity = 1;
+    envHeld = false;
+    fill.intensity = 0.9;
+    hemi.intensity = 0.95;
+    sun.intensity = 0.28;
+  }
+
   function showMenu(next) {
     menuOpen = !!next;
     if (menuEl) menuEl.hidden = !menuOpen;
@@ -621,10 +671,12 @@ export function createLuxor(scene, camera, renderer, ar, lightOf, world) {
       roomView = null;
       menuEl?.classList.remove('in-room');
       document.getElementById('view')?.style.removeProperty('filter');
+      clearEnv();
       if (!on) root.visible = false;
       else { placed = false; stage.visible = true; }
       return;
     }
+    useEnv('menu');
     stage.visible = false;
     ensure().then(() => {
       if (!menuOpen || !vrm || roomView) return;
@@ -642,6 +694,7 @@ export function createLuxor(scene, camera, renderer, ar, lightOf, world) {
     const order = document.getElementById('luxorOrder');
     if (order) order.hidden = name !== 'Bar';
     roomView = rooms.show(name);
+    useEnv(name);
     paintCoins();
     paintSips();
     temple.visible = false;
@@ -661,6 +714,7 @@ export function createLuxor(scene, camera, renderer, ar, lightOf, world) {
     if (order) order.hidden = true;
     rooms.hide();
     roomView = null;
+    if (menuOpen) useEnv('menu');
     temple.visible = menuOpen;
     document.getElementById('view')?.style.removeProperty('filter');
     drink = 0;
@@ -906,6 +960,7 @@ export function createLuxor(scene, camera, renderer, ar, lightOf, world) {
     get root() { return root; },
     set, update, seal, react: reactNow, menu() { showMenu(!menuOpen); }, get menuOpen() { return menuOpen; },
     outfit: chooseOutfit, get outfitName() { return outfit; },
+    get dressed() { return dressed; },
     play: playCab, get coins() { return coins; },
     get wave() { return drink > 0 ? drink / 8 : 0; },
     order: orderDrink,
