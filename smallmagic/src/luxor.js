@@ -210,6 +210,9 @@ export function createLuxor(scene, camera, renderer, ar, lightOf, world) {
   let roomView = null;
   let drink = 0;
   let sips = 0;
+  let pour = 0;
+  let helloFor = 0;
+  let glass = null;
   const COIN_KEY = 'luxor-coins';
   let coins = 8;
   try {
@@ -341,6 +344,12 @@ export function createLuxor(scene, camera, renderer, ar, lightOf, world) {
     const chest = human.getRawBoneNode('chest');
     if (spine) spine.rotation.x = sway * 0.045;
     if (chest) chest.rotation.x = sway * 0.02;
+    if (pour > 0 && rooms.name === 'Bar') {
+      const arm = human.getRawBoneNode('rightUpperArm');
+      const fore = human.getRawBoneNode('rightLowerArm');
+      if (arm) arm.rotation.x = -0.9;
+      if (fore) fore.rotation.z = 0.6;
+    }
   }
 
   function levelHead() {
@@ -477,23 +486,34 @@ export function createLuxor(scene, camera, renderer, ar, lightOf, world) {
     }
   }
 
+  function showHello(line) {
+    const el = document.getElementById('luxorHello');
+    if (!el) return;
+    el.hidden = false;
+    el.textContent = line;
+    helloFor = 2.8;
+  }
+
   function poke(event) {
     if (event.target?.closest?.('button, a, input')) return;
     const casino = rooms.name === 'Casino Floor';
-    if ((!on || !vrm) && !casino) return;
+    const inRoom = menuOpen && rooms.root.visible;
+    if ((!on || !vrm) && !casino && !inRoom) return;
     const rect = renderer.domElement.getBoundingClientRect();
     ndc.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
     ndc.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
     ray.setFromCamera(ndc, camera);
     if (on && vrm && ray.intersectObject(vrm.scene, true).length) reactNow();
-    if (rooms.name !== 'Casino Floor') return;
+    if (!inRoom) return;
     const hit = ray.intersectObject(rooms.root, true).find((item) => {
       let node = item.object;
-      while (node && !node.userData?.cab) node = node.parent;
-      item.cab = node;
-      return node;
+      while (node && !node.userData?.cab && !node.userData?.hostLine) node = node.parent;
+      item.cab = node?.userData?.cab ? node : null;
+      item.line = node?.userData?.hostLine || '';
+      return item.cab || item.line;
     });
-    if (hit?.cab) playCab();
+    if (hit?.line) showHello(hit.line);
+    else if (hit?.cab && casino) playCab();
   }
   renderer.domElement.addEventListener('pointerup', poke);
 
@@ -629,9 +649,45 @@ export function createLuxor(scene, camera, renderer, ar, lightOf, world) {
     return { coins, result };
   }
 
+  function makeGlass() {
+    const group = new THREE.Group();
+    group.name = 'luxor-glass';
+    const cup = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.07, 0.05, 0.16, 10),
+      new THREE.MeshBasicMaterial({ color: '#ffe7a8', transparent: true, opacity: 0.92 }),
+    );
+    const shine = new THREE.PointLight('#ffd080', 0.4, 0.8);
+    group.add(cup, shine);
+    group.visible = false;
+    scene.add(group);
+    keep.add(group);
+    return group;
+  }
+
+  function placeGlass() {
+    if (!glass || sips < 1) return;
+    glass.visible = true;
+    if (ar.xr) {
+      const hit = ar.hitPoint(camera);
+      if (hit) {
+        glass.position.set(hit.x, hit.y + 0.08, hit.z);
+        glass.lookAt(camera.position);
+        return;
+      }
+    }
+    camera.getWorldDirection(ahead);
+    const right = new THREE.Vector3().crossVectors(ahead, camera.up).normalize();
+    glass.position.copy(camera.position).addScaledVector(ahead, 0.62).addScaledVector(right, -0.16);
+    glass.position.y -= 0.16;
+    glass.quaternion.copy(camera.quaternion);
+  }
+
   function orderDrink() {
     drink = 8;
     sips += 1;
+    pour = 1.6;
+    if (!glass) glass = makeGlass();
+    placeGlass();
     paintSips();
   }
 
@@ -666,13 +722,22 @@ export function createLuxor(scene, camera, renderer, ar, lightOf, world) {
       camera.lookAt(roomView.look[0], roomView.look[1], roomView.look[2]);
       if (roomView.pepper && vrm) {
         root.visible = true;
-        root.position.set(roomView.pepper[0], 0, roomView.pepper[2]);
+        root.position.set(roomView.pepper[0], roomView.pepper[1] || 0, roomView.pepper[2]);
         face.set(camera.position.x, 0, camera.position.z);
         vrm.scene.lookAt(face.x, vrm.scene.position.y, face.z);
         vrm.scene.rotateY(Math.PI);
         gaze.position.set(camera.position.x, root.position.y + 1.42, camera.position.z);
       } else root.visible = false;
       rooms.tick(performance.now() * 0.001);
+      if (helloFor > 0) {
+        helloFor = Math.max(0, helloFor - dt);
+        if (helloFor === 0) {
+          const el = document.getElementById('luxorHello');
+          if (el) el.hidden = true;
+        }
+      }
+      if (pour > 0) pour = Math.max(0, pour - dt);
+      placeGlass();
       if (drink > 0) {
         drink = Math.max(0, drink - dt);
         const k = drink / 8;

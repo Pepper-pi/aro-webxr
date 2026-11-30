@@ -213,6 +213,8 @@
       #luxorCoins[hidden] { display: none; }
       #luxorSips { position: absolute; right: 0; top: 36px; margin: 0; color: #ffd0a8; font: 16px Georgia, serif; text-shadow: 0 2px 0 #1a0c14; pointer-events: none; }
       #luxorSips[hidden] { display: none; }
+      #luxorHello { position: absolute; left: 50%; top: 72px; transform: translateX(-50%); margin: 0; max-width: min(420px, 80vw); padding: 8px 14px; border-radius: 999px; background: rgba(16, 8, 20, 0.82); color: #fff6dc; font: 16px Georgia, serif; text-align: center; pointer-events: none; }
+      #luxorHello[hidden] { display: none; }
       #luxorOrder { position: absolute; left: 50%; bottom: max(18px, env(safe-area-inset-bottom)); transform: translateX(-50%); pointer-events: auto; }
       #luxorOrder[hidden] { display: none; }
       #wildBar { position: fixed; left: max(12px, env(safe-area-inset-left)); bottom: max(16px, env(safe-area-inset-bottom)); z-index: 8; display: flex; flex-wrap: wrap; gap: 8px; max-width: min(440px, 92vw); }
@@ -881,6 +883,7 @@
         <h2 id="luxorRoomName">Room</h2>
         <p id="luxorCoins" hidden>Coins 8</p>
         <p id="luxorSips" hidden>Drink ×0</p>
+        <p id="luxorHello" hidden></p>
         <button type="button" id="luxorOrder" hidden>Order Drink</button>
         <button type="button" id="luxorRoomBack">Back</button>
       </div>
