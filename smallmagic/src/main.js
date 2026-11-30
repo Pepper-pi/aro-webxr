@@ -1295,12 +1295,17 @@ function tickStep(dt, draw) {
   const chasing = mapFollow || chaseDist > 0.45;
   const inCity = zones.name === 'block' || zones.name === 'ruin';
   const hiLook = settings.gfx !== 'low' && !phone && (!ar.on || luxor.on);
-  post.anime = hiLook;
+  const luxorView = luxor.on || luxor.menuOpen;
+  post.anime = hiLook && !luxorView;
   post.bloom = hiLook && !post.anime && (inCity || zones.name === 'meadow' || zones.name === 'hub');
-  post.direct = !!(phone && ar.on) && !luxor.on;
+  post.direct = ((phone && ar.on) && !luxor.on) || luxorView;
   post.bloomStrength = inCity ? 0.48 : zones.name === 'hub' ? 0.035 : 0.16;
   post.bloomThreshold = inCity ? 0.9 : zones.name === 'hub' ? 1.45 : 0.7;
-  post.expose = luxor.on ? 0.78 : (inHub ? 0.84 : 1);
+  post.expose = luxorView ? 1 : (inHub ? 0.84 : 1);
+  if (luxorView) {
+    renderer.toneMapping = THREE.NoToneMapping;
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+  }
   if (zones.atLake && !lakeWide) { settings.viewBack = true; lakeWide = true; chaseLabel(); }
   if (!zones.atLake) lakeWide = false;
   if (xrLive) { /* the viewer pose is the camera */ }

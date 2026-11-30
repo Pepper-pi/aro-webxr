@@ -2,7 +2,6 @@
 // Cardigan keeps the sample clothes. Base is a plain fitted bodysuit on the same body.
 // Idle and greet are the Quaternius clips already in public/hearth/motion (CC0). No Mixamo.
 import * as THREE from 'three';
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
 const HIGH = 'figure/hires/AvatarSample_A_High.vrm';
 const PHONE = 'figure/hires/AvatarSample_A_Phone.vrm';
@@ -17,7 +16,7 @@ function warmSkin(vrm) {
     for (const material of [].concat(obj.material || [])) {
       const name = material.name || '';
       if (/outline/i.test(name)) continue;
-      if (!/skin|face|body/i.test(name) || /eye|hair|cloth|bottom|brow/i.test(name)) continue;
+      if (!/skin|body/i.test(name) || /face|eye|hair|cloth|bottom|brow/i.test(name)) continue;
       if (material.color?.isColor) material.color.set('#ffd0b4');
       if (material.shadeColorFactor?.isColor) material.shadeColorFactor.set('#e8aa84');
     }
@@ -49,7 +48,7 @@ function makeTemple() {
   group.add(sky);
   const plaza = new THREE.Mesh(
     new THREE.CircleGeometry(14, 72),
-    new THREE.MeshPhysicalMaterial({ color: '#0c0a12', metalness: 0.82, roughness: 0.24, envMapIntensity: 0.9 }),
+    new THREE.MeshPhysicalMaterial({ color: '#100c14', metalness: 0.22, roughness: 0.42, envMapIntensity: 0.35 }),
   );
   plaza.name = 'luxor-plaza';
   plaza.rotation.x = -Math.PI / 2;
@@ -87,14 +86,13 @@ function makeTemple() {
   const pyramid = new THREE.Mesh(
     new THREE.ConeGeometry(2.35, 3.3, 4),
     new THREE.MeshPhysicalMaterial({
-      color: '#07060c',
-      metalness: 0.72,
-      roughness: 0.08,
-      transmission: 0.06,
-      thickness: 0.4,
+      color: '#050308',
+      metalness: 0.06,
+      roughness: 0.045,
       clearcoat: 1,
-      clearcoatRoughness: 0.05,
-      envMapIntensity: 1.5,
+      clearcoatRoughness: 0.08,
+      reflectivity: 0.4,
+      envMapIntensity: 0.42,
     }),
   );
   pyramid.name = 'luxor-pyramid';
@@ -156,18 +154,42 @@ export function createLuxor(scene, camera, renderer, ar, lightOf, world) {
   shadow.position.y = 0.02;
   shadow.name = 'luxor-shadow';
   root.add(shadow);
-  const hemi = new THREE.HemisphereLight('#ffd0b0', '#c47a62', 0.72);
-  const sun = new THREE.DirectionalLight('#ffb080', 0.5);
-  sun.position.set(1.6, 3.2, 1.2);
+  const hemi = new THREE.HemisphereLight('#fff6ee', '#cbb8aa', 0.95);
+  const sun = new THREE.DirectionalLight('#fff4ea', 0.28);
+  sun.position.set(0.4, 2.4, 1.4);
+  const fill = new THREE.DirectionalLight('#fff8f2', 0.9);
+  fill.position.set(0, 1.7, 2);
+  fill.target.position.set(0, 1.4, 0);
+  scene.add(fill.target);
   hemi.visible = false;
   sun.visible = false;
-  scene.add(hemi, sun);
+  fill.visible = false;
+  scene.add(hemi, sun, fill);
   const stage = makeStage();
   const temple = makeTemple();
   scene.add(stage, temple);
   const pmrem = new THREE.PMREMGenerator(renderer);
-  const env = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+  const envScene = new THREE.Scene();
+  const envSky = new THREE.Mesh(new THREE.SphereGeometry(8, 16, 12), new THREE.ShaderMaterial({
+    side: THREE.BackSide,
+    vertexShader: 'varying vec3 vP; void main() { vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: `
+      varying vec3 vP;
+      float h(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      void main() {
+        vec3 d = normalize(vP);
+        float up = clamp(d.y * 0.5 + 0.5, 0.0, 1.0);
+        vec3 col = mix(vec3(0.03, 0.015, 0.05), vec3(0.16, 0.05, 0.22), pow(up, 0.8));
+        float star = step(0.985, h(floor(d.xy * 40.0)));
+        col += vec3(0.85, 0.75, 0.55) * star * 0.55;
+        gl_FragColor = vec4(col, 1.0);
+      }`,
+  }));
+  envScene.add(envSky);
+  const env = pmrem.fromScene(envScene, 0.02).texture;
   pmrem.dispose();
+  envSky.geometry.dispose();
+  envSky.material.dispose();
   temple.traverse((obj) => {
     const mats = [].concat(obj.material || []);
     for (const material of mats) {
@@ -177,7 +199,7 @@ export function createLuxor(scene, camera, renderer, ar, lightOf, world) {
   const gaze = new THREE.Object3D();
   gaze.name = 'luxor-gaze';
   scene.add(gaze);
-  const keep = new Set([root, stage, temple, hemi, sun, gaze, camera]);
+  const keep = new Set([root, stage, temple, hemi, sun, fill, fill.target, gaze, camera]);
   const menuEl = document.getElementById('luxorMenu');
   const roomEl = document.getElementById('luxorRoom');
   const roomName = document.getElementById('luxorRoomName');
@@ -267,6 +289,27 @@ export function createLuxor(scene, camera, renderer, ar, lightOf, world) {
     paintOutfit();
   }
 
+  function calmSprings(model) {
+    const joints = model.springBoneManager?.joints;
+    if (!joints) return;
+    for (const joint of joints) {
+      const bone = joint.bone?.name || '';
+      if (!/hair/i.test(bone)) continue;
+      const settings = joint.settings;
+      if (!settings) continue;
+      settings.stiffness = Math.min(3, Math.max(1.4, (settings.stiffness || 1) * 2));
+      settings.dragForce = Math.min(0.92, Math.max(0.78, settings.dragForce || 0.5));
+      settings.gravityPower *= 0.4;
+    }
+  }
+
+  function lightFace() {
+    const p = root.position;
+    fill.position.set((camera.position.x * 2 + p.x) / 3, p.y + 1.75, (camera.position.z * 2 + p.z) / 3);
+    fill.target.position.set(p.x, p.y + 1.45, p.z);
+    fill.target.updateMatrixWorld();
+  }
+
   function levelHead() {
     const human = vrm?.humanoid;
     if (!human) return;
@@ -302,10 +345,12 @@ export function createLuxor(scene, camera, renderer, ar, lightOf, world) {
         obj.castShadow = false;
         for (const material of [].concat(obj.material || [])) {
           if (material.outlineWidthFactor != null) material.outlineWidthFactor = 0;
+          material.toneMapped = false;
         }
       });
       warmSkin(vrm);
       bindOutfit(vrm);
+      calmSprings(vrm);
       const box = new THREE.Box3().setFromObject(vrm.scene);
       const height = box.getSize(new THREE.Vector3()).y || 1.6;
       if (height > 0.3 && height < 20) vrm.scene.scale.setScalar(1.55 / height);
@@ -339,6 +384,7 @@ export function createLuxor(scene, camera, renderer, ar, lightOf, world) {
       if (greet) {
         greet.setLoop(THREE.LoopOnce, 1);
         greet.clampWhenFinished = true;
+        greet.timeScale = 0.62;
       }
       mixer.addEventListener('finished', (event) => {
         if (!greet || event.action !== greet) return;
@@ -413,6 +459,7 @@ export function createLuxor(scene, camera, renderer, ar, lightOf, world) {
     host = walker || host;
     hemi.visible = on;
     sun.visible = on;
+    fill.visible = on;
     paintButton();
     paintOutfit();
     if (!on) {
@@ -528,6 +575,8 @@ export function createLuxor(scene, camera, renderer, ar, lightOf, world) {
     if (!vrm || (!on && !menuOpen)) return;
     hemi.visible = true;
     sun.visible = true;
+    fill.visible = true;
+    lightFace();
     blinkIn -= dt;
     const expr = vrm.expressionManager;
     if (blink > 0) {
