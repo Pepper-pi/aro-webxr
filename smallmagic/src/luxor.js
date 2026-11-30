@@ -322,6 +322,26 @@ export function createLuxor(scene, camera, renderer, ar, lightOf, world) {
     fill.target.updateMatrixWorld();
   }
 
+  function relax() {
+    if (!roomView?.pepper || !vrm?.humanoid) return;
+    const human = vrm.humanoid;
+    const left = human.getRawBoneNode('leftUpperArm');
+    const right = human.getRawBoneNode('rightUpperArm');
+    if (left) {
+      left.rotation.z = 1.15;
+      left.rotation.x = 0.2;
+    }
+    if (right) {
+      right.rotation.z = -1.15;
+      right.rotation.x = 0.2;
+    }
+    const sway = Math.sin(performance.now() * 0.0016);
+    const spine = human.getRawBoneNode('spine');
+    const chest = human.getRawBoneNode('chest');
+    if (spine) spine.rotation.x = sway * 0.045;
+    if (chest) chest.rotation.x = sway * 0.02;
+  }
+
   function levelHead() {
     const human = vrm?.humanoid;
     if (!human) return;
@@ -690,6 +710,7 @@ export function createLuxor(scene, camera, renderer, ar, lightOf, world) {
     mixer?.update(dt);
     vrm.update(dt);
     levelHead();
+    relax();
   }
 
   outfitBtn?.addEventListener('pointerup', (event) => {
