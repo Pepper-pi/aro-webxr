@@ -214,6 +214,25 @@ function casino() {
     zone.position.set(x, 0.03, 0);
     group.add(zone);
   });
+  const cabs = [
+    [-2.1, -1.7, '#f0d070', 'Moon Reel'],
+    [0, -1.9, '#ffb080', 'Lantern Drop'],
+    [2.1, -1.7, '#9fd4ff', 'Star Wheel'],
+  ];
+  for (const [x, z, color, title] of cabs) {
+    const cab = new THREE.Group();
+    cab.name = 'luxor-cab';
+    cab.userData.cab = title;
+    cab.add(box(0.72, 1.45, 0.48, '#161018', 0, 0.72, 0));
+    const screen = new THREE.Mesh(new THREE.PlaneGeometry(0.4, 0.3), new THREE.MeshBasicMaterial({ color }));
+    screen.position.set(0, 1.05, 0.25);
+    const marquee = box(0.62, 0.16, 0.12, color, 0, 1.4, 0.16);
+    const tag = label(title);
+    tag.position.y = 1.9;
+    cab.add(screen, marquee, tag);
+    cab.position.set(x, 0, z);
+    group.add(cab);
+  }
   const dealer = host('#6a2430', 'Dealer');
   dealer.position.set(-1.4, 0, 0.4);
   const guest = host('#2a4060', 'Guest');

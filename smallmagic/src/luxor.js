@@ -209,6 +209,13 @@ export function createLuxor(scene, camera, renderer, ar, lightOf, world) {
   let menuOpen = false;
   let roomView = null;
   let drink = 0;
+  const COIN_KEY = 'luxor-coins';
+  let coins = 8;
+  try {
+    const raw = localStorage.getItem(COIN_KEY);
+    const saved = raw == null ? NaN : Number(raw);
+    if (Number.isFinite(saved) && saved >= 0) coins = saved;
+  } catch { /* start with the house coins */ }
 
   const button = document.getElementById('luxor');
   const outfitBtn = document.getElementById('luxorOutfit');
@@ -450,12 +457,22 @@ export function createLuxor(scene, camera, renderer, ar, lightOf, world) {
   }
 
   function poke(event) {
-    if (!on || !vrm || event.target?.closest?.('button, a, input')) return;
+    if (event.target?.closest?.('button, a, input')) return;
+    const casino = rooms.name === 'Casino Floor';
+    if ((!on || !vrm) && !casino) return;
     const rect = renderer.domElement.getBoundingClientRect();
     ndc.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
     ndc.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
     ray.setFromCamera(ndc, camera);
-    if (ray.intersectObject(vrm.scene, true).length) reactNow();
+    if (on && vrm && ray.intersectObject(vrm.scene, true).length) reactNow();
+    if (rooms.name !== 'Casino Floor') return;
+    const hit = ray.intersectObject(rooms.root, true).find((item) => {
+      let node = item.object;
+      while (node && !node.userData?.cab) node = node.parent;
+      item.cab = node;
+      return node;
+    });
+    if (hit?.cab) playCab();
   }
   renderer.domElement.addEventListener('pointerup', poke);
 
@@ -537,6 +554,7 @@ export function createLuxor(scene, camera, renderer, ar, lightOf, world) {
     const order = document.getElementById('luxorOrder');
     if (order) order.hidden = name !== 'Bar';
     roomView = rooms.show(name);
+    paintCoins();
     temple.visible = false;
     if (roomView?.pepper) {
       ensure().then(() => {
@@ -557,6 +575,29 @@ export function createLuxor(scene, camera, renderer, ar, lightOf, world) {
     temple.visible = menuOpen;
     document.getElementById('view')?.style.removeProperty('filter');
     drink = 0;
+  }
+
+  function paintCoins(note) {
+    const el = document.getElementById('luxorCoins');
+    if (!el) return;
+    const casino = rooms.name === 'Casino Floor';
+    el.hidden = !casino;
+    el.textContent = note ? `${note} · Coins ${coins}` : `Coins ${coins}`;
+  }
+
+  function playCab() {
+    if (rooms.name !== 'Casino Floor') return null;
+    if (coins < 1) {
+      paintCoins('No coins');
+      return { coins, result: 'empty' };
+    }
+    coins -= 1;
+    const win = Math.random() < 0.45;
+    if (win) coins += 2;
+    try { localStorage.setItem(COIN_KEY, String(coins)); } catch { /* the counter still changes this visit */ }
+    const result = win ? 'win' : 'lose';
+    paintCoins(win ? 'Win 2' : 'Lose');
+    return { coins, result };
   }
 
   function orderDrink() {
@@ -665,5 +706,6 @@ export function createLuxor(scene, camera, renderer, ar, lightOf, world) {
     get root() { return root; },
     set, update, seal, react: reactNow, menu() { showMenu(!menuOpen); }, get menuOpen() { return menuOpen; },
     outfit: chooseOutfit, get outfitName() { return outfit; },
+    play: playCab, get coins() { return coins; },
   };
 }
