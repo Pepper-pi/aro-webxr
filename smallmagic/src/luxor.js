@@ -209,6 +209,7 @@ export function createLuxor(scene, camera, renderer, ar, lightOf, world) {
   let menuOpen = false;
   let roomView = null;
   let drink = 0;
+  let sips = 0;
   const COIN_KEY = 'luxor-coins';
   let coins = 8;
   try {
@@ -575,6 +576,7 @@ export function createLuxor(scene, camera, renderer, ar, lightOf, world) {
     if (order) order.hidden = name !== 'Bar';
     roomView = rooms.show(name);
     paintCoins();
+    paintSips();
     temple.visible = false;
     if (roomView?.pepper) {
       ensure().then(() => {
@@ -595,6 +597,13 @@ export function createLuxor(scene, camera, renderer, ar, lightOf, world) {
     temple.visible = menuOpen;
     document.getElementById('view')?.style.removeProperty('filter');
     drink = 0;
+  }
+
+  function paintSips() {
+    const el = document.getElementById('luxorSips');
+    if (!el) return;
+    el.hidden = rooms.name !== 'Bar' && sips < 1;
+    el.textContent = `Drink ×${sips}`;
   }
 
   function paintCoins(note) {
@@ -621,9 +630,9 @@ export function createLuxor(scene, camera, renderer, ar, lightOf, world) {
   }
 
   function orderDrink() {
-    drink = 2.8;
-    const view = document.getElementById('view');
-    if (view) view.style.filter = 'url(#luxorWave)';
+    drink = 8;
+    sips += 1;
+    paintSips();
   }
 
   menuEl?.addEventListener('click', (event) => {
@@ -663,13 +672,14 @@ export function createLuxor(scene, camera, renderer, ar, lightOf, world) {
         vrm.scene.rotateY(Math.PI);
         gaze.position.set(camera.position.x, root.position.y + 1.42, camera.position.z);
       } else root.visible = false;
+      rooms.tick(performance.now() * 0.001);
       if (drink > 0) {
         drink = Math.max(0, drink - dt);
-        const noise = document.getElementById('luxorWaveNoise');
-        const map = document.querySelector('#luxorWave feDisplacementMap');
-        if (noise) noise.setAttribute('baseFrequency', `${0.008 + Math.sin(drink * 9) * 0.004} 0.025`);
-        if (map) map.setAttribute('scale', String(18 * Math.min(1, drink)));
-        if (drink === 0) document.getElementById('view')?.style.removeProperty('filter');
+        const k = drink / 8;
+        const t = performance.now() * 0.003;
+        camera.position.x += Math.sin(t) * 0.16 * k;
+        camera.position.y += Math.cos(t * 1.4) * 0.06 * k;
+        camera.rotateZ(Math.sin(t * 0.9) * 0.07 * k);
       }
     } else if (menuOpen) {
       camera.position.set(5.2, 3.5, 8.4);
@@ -728,5 +738,7 @@ export function createLuxor(scene, camera, renderer, ar, lightOf, world) {
     set, update, seal, react: reactNow, menu() { showMenu(!menuOpen); }, get menuOpen() { return menuOpen; },
     outfit: chooseOutfit, get outfitName() { return outfit; },
     play: playCab, get coins() { return coins; },
+    get wave() { return drink > 0 ? drink / 8 : 0; },
+    order: orderDrink,
   };
 }

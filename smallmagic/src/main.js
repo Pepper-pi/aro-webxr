@@ -1296,9 +1296,11 @@ function tickStep(dt, draw) {
   const inCity = zones.name === 'block' || zones.name === 'ruin';
   const hiLook = settings.gfx !== 'low' && !phone && (!ar.on || luxor.on);
   const luxorView = luxor.on || luxor.menuOpen;
+  const wavy = (luxor.wave || 0) > 0.01;
   post.anime = hiLook && !luxorView;
   post.bloom = hiLook && !post.anime && (inCity || zones.name === 'meadow' || zones.name === 'hub');
-  post.direct = ((phone && ar.on) && !luxor.on) || luxorView;
+  post.direct = (((phone && ar.on) && !luxor.on) || luxorView) && !wavy;
+  post.drink = wavy ? luxor.wave : 0;
   post.bloomStrength = inCity ? 0.48 : zones.name === 'hub' ? 0.035 : 0.16;
   post.bloomThreshold = inCity ? 0.9 : zones.name === 'hub' ? 1.45 : 0.7;
   post.expose = luxorView ? 1 : (inHub ? 0.84 : 1);

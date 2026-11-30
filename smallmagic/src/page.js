@@ -22,11 +22,11 @@ export function createPage(renderer) {
   scene.depthTexture = new THREE.DepthTexture(size.x, size.y, THREE.UnsignedIntType);
   const print = new THREE.ShaderMaterial({
     glslVersion: THREE.GLSL3, depthTest: false, depthWrite: false,
-    uniforms: { tDrawn: { value: scene.texture }, tDepth: { value: scene.depthTexture }, tBloom: { value: blackTex() }, uSize: { value: size.clone() }, uSunUv: { value: new THREE.Vector3() }, uSunCol: { value: new THREE.Color('#fff0d2') }, uHeat: { value: 0 }, uDoom: { value: 0 }, uInk: { value: 0 }, uWhite: { value: 0 }, uBlaze: { value: 0 }, uPaint: { value: 1 }, uGrade: { value: 1 }, uDusk: { value: 0 }, uExpose: { value: 1 }, uSelBloom: { value: 0 }, uDisplay: { value: 1 }, uShock: { value: new THREE.Vector4(0.5, 0.5, 0, 0) }, uHole: { value: new THREE.Vector4(0.5, 0.5, 0, 0) }, uHoleB: { value: new THREE.Vector4(0, 0, 0, 0) }, uHoleC: { value: new THREE.Vector4(0.1, 1000, 1, 1) }, uDoomCol: { value: new THREE.Vector3(0.5, 0.06, 0.05) }, uDoomKeep: { value: 0.05 } },
+    uniforms: { tDrawn: { value: scene.texture }, tDepth: { value: scene.depthTexture }, tBloom: { value: blackTex() }, uSize: { value: size.clone() }, uSunUv: { value: new THREE.Vector3() }, uSunCol: { value: new THREE.Color('#fff0d2') }, uHeat: { value: 0 }, uDoom: { value: 0 }, uInk: { value: 0 }, uWhite: { value: 0 }, uBlaze: { value: 0 }, uPaint: { value: 1 }, uGrade: { value: 1 }, uDusk: { value: 0 }, uExpose: { value: 1 }, uSelBloom: { value: 0 }, uDisplay: { value: 1 }, uShock: { value: new THREE.Vector4(0.5, 0.5, 0, 0) }, uHole: { value: new THREE.Vector4(0.5, 0.5, 0, 0) }, uHoleB: { value: new THREE.Vector4(0, 0, 0, 0) }, uHoleC: { value: new THREE.Vector4(0.1, 1000, 1, 1) }, uDoomCol: { value: new THREE.Vector3(0.5, 0.06, 0.05) }, uDoomKeep: { value: 0.05 }, uDrink: { value: 0 } },
     vertexShader: QUAD,
     fragmentShader: /* glsl */ `
       precision highp float;
-      uniform sampler2D tDrawn; uniform sampler2D tDepth; uniform sampler2D tBloom; uniform vec2 uSize; uniform vec3 uSunUv; uniform vec3 uSunCol; uniform float uHeat; uniform float uDoom; uniform float uInk; uniform float uWhite; uniform float uBlaze; uniform float uPaint; uniform float uGrade; uniform float uDusk; uniform float uExpose; uniform float uSelBloom; uniform float uDisplay; uniform vec4 uShock; uniform vec4 uHole; uniform vec4 uHoleB; uniform vec4 uHoleC; uniform vec3 uDoomCol; uniform float uDoomKeep;
+      uniform sampler2D tDrawn; uniform sampler2D tDepth; uniform sampler2D tBloom; uniform vec2 uSize; uniform vec3 uSunUv; uniform vec3 uSunCol; uniform float uHeat; uniform float uDoom; uniform float uInk; uniform float uWhite; uniform float uBlaze; uniform float uPaint; uniform float uGrade; uniform float uDusk; uniform float uExpose; uniform float uSelBloom; uniform float uDisplay; uniform vec4 uShock; uniform vec4 uHole; uniform vec4 uHoleB; uniform vec4 uHoleC; uniform vec3 uDoomCol; uniform float uDoomKeep; uniform float uDrink;
       in vec2 vUv;
       layout(location = 0) out vec4 outC;
       float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
@@ -45,6 +45,15 @@ export function createPage(renderer) {
           at = clamp(uHole.xy + hd * (1.0 - (uHole.z * uHole.z) / (hl * hl) * fall * uHole.w * hw) / asp0, vec2(0.001), vec2(0.999));
         }
         vec3 c = textureLod(tDrawn, at, 0.0).rgb;
+        if (uDrink > 0.001) {
+          vec2 wob = vec2(sin(vUv.y * 16.0), cos(vUv.x * 12.0)) * uDrink * 0.02;
+          vec2 split = vec2(0.014 * uDrink, 0.0);
+          float r = textureLod(tDrawn, at + wob + split, 0.0).r;
+          float gch = textureLod(tDrawn, at + wob, 0.0).g;
+          float b = textureLod(tDrawn, at + wob - split, 0.0).b;
+          vec3 soft = textureLod(tDrawn, at + wob, 2.0).rgb;
+          c = mix(vec3(r, gch, b), soft, 0.45 * uDrink);
+        }
         // (and all that is seen is drawn out toward it)
         if (uHoleB.z > 0.0 && hworld > 0.5) { vec2 to = (uHole.xy - at) * uHoleB.z; vec3 acc = c; float got = 1.0, hj = hash(gl_FragCoord.xy + 3.0); for (int i = 0; i < 10; i++) { vec2 q = at + to * (float(i) + hj) * 0.1; float back = step(0.011, textureLod(tDepth, q, 0.0).r); acc += textureLod(tDrawn, q, 0.0).rgb * back; got += back; } c = acc / got; }
         if (bend > 0.01) c.r = textureLod(tDrawn, at - (sd / max(sl, 1e-4)) / asp0 * bend * 0.012, 0.0).r;
@@ -170,6 +179,7 @@ export function createPage(renderer) {
     set bloomThreshold(v) { bloom.threshold = v; },
     /** Indoor exposure. 1 outdoors. Lower in the hearth so a face does not clip to white. */
     set expose(v) { print.uniforms.uExpose.value = v; },
+    set drink(v) { print.uniforms.uDrink.value = v; },
     /** The ring a blast sends out, as the eye sees it: round a place in the world, so far out, so strong. */
     shock(camera, place, radius, power) {
       const u = print.uniforms.uShock.value, d = camera.position.distanceTo(place);
