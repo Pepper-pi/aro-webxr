@@ -146,13 +146,18 @@ function chibi(color, name, look = 'dress') {
     fore.position.y = -0.16;
     const hand = new THREE.Group();
     hand.position.y = -0.22;
-    const palm = new THREE.Mesh(new THREE.SphereGeometry(0.03, 6, 5), skin);
-    palm.scale.set(0.8, 1.25, 0.55);
-    const thumb = new THREE.Mesh(new THREE.SphereGeometry(0.014, 5, 4), skin);
-    thumb.scale.set(1, 1.5, 0.75);
-    thumb.position.set(side * -0.022, 0.012, 0.012);
-    thumb.rotation.z = side * 0.6;
-    hand.add(palm, thumb);
+    const palm = new THREE.Mesh(new THREE.BoxGeometry(0.046, 0.026, 0.016), skin);
+    palm.position.y = -0.008;
+    const fingers = [0, 1, 2, 3].map((i) => {
+      const finger = new THREE.Mesh(new THREE.CapsuleGeometry(0.007, 0.028, 2, 5), skin);
+      finger.position.set((i - 1.5) * 0.014, -0.042, 0.004);
+      return finger;
+    });
+    const thumb = new THREE.Mesh(new THREE.CapsuleGeometry(0.008, 0.02, 2, 5), skin);
+    thumb.position.set(side * -0.024, -0.004, 0.01);
+    thumb.rotation.z = side * 1.05;
+    thumb.rotation.x = 0.35;
+    hand.add(palm, thumb, ...fingers);
     arm.add(upper, fore, hand);
     return arm;
   });
@@ -845,10 +850,10 @@ function cafeSet(x, z) {
 
 function streetLamp(x, z) {
   const group = new THREE.Group();
-  const post = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.045, 1.55, 6), mat('#1a140e'));
-  post.position.y = 0.78;
-  const globe = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 6), glow('#ffe0a0'));
-  globe.position.y = 1.62;
+  const post = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.045, 1.7, 6), mat('#1a140e'));
+  post.position.y = 0.85;
+  const globe = new THREE.Mesh(new THREE.SphereGeometry(0.1, 8, 6), glow('#ffe0a0'));
+  globe.position.y = 1.78;
   const light = new THREE.PointLight('#ffe0a0', 0.7, 4.2);
   light.position.copy(globe.position);
   group.add(post, globe, light);
@@ -874,24 +879,36 @@ function rue(light) {
       [2.15, 'ORFEVRE', '#7fd0ff', '#14243a', '#e2b34a'],
     ];
   for (const [x, title, glowColor, stripeA, stripeB] of shops) group.add(shopFront(x, title, glowColor, stripeA, stripeB));
-  const arch = new THREE.Shape();
-  arch.absarc(0, 0, 1.72, 0, Math.PI, false);
-  const inner = new THREE.Path();
-  inner.absarc(0, 0, 1.64, 0, Math.PI, true);
-  arch.holes.push(inner);
-  const vault = new THREE.Mesh(
-    new THREE.ExtrudeGeometry(arch, { depth: 5.6, bevelEnabled: false, curveSegments: 18 }),
-    new THREE.MeshPhysicalMaterial({ color: '#d5e8f6', metalness: 0.08, roughness: 0.08, transparent: true, opacity: 0.34, side: THREE.DoubleSide }),
-  );
-  vault.position.set(0, 2.05, -3.15);
+  const glass = new THREE.MeshPhysicalMaterial({
+    color: '#d7e7f4',
+    emissive: '#8eb4cc',
+    emissiveIntensity: 0.55,
+    metalness: 0.04,
+    roughness: 0.16,
+    transparent: true,
+    opacity: 0.5,
+    side: THREE.DoubleSide,
+  });
+  const iron = new THREE.MeshStandardMaterial({ color: '#3a342f', metalness: 0.62, roughness: 0.42 });
+  // A half cylinder, axis along the street, so the roof is one curve instead of two slopes.
+  // Stop short of the camera so the arch reads as a curve, not a sheet across the lens.
+  const vault = new THREE.Mesh(new THREE.CylinderGeometry(1.66, 1.66, 4.3, 36, 1, true, 0, Math.PI), glass);
+  vault.rotation.x = -Math.PI / 2;
+  vault.position.set(0, 2.05, -0.85);
   group.add(vault);
   for (let i = 0; i < 5; i += 1) {
-    const rib = new THREE.Mesh(new THREE.TorusGeometry(1.72, 0.028, 6, 20, Math.PI), mat('#c4a15a', 0.32));
-    rib.position.set(0, 2.05, -2.35 + i * 1.05);
-    rib.userData.surface = 'gold';
+    const rib = new THREE.Mesh(new THREE.TorusGeometry(1.72, 0.03, 6, 28, Math.PI), iron);
+    rib.position.set(0, 2.05, -2.55 + i * 0.85);
     group.add(rib);
   }
-  group.add(streetLamp(-1.55, 1.45), streetLamp(1.55, 1.35));
+  for (const tilt of [-0.7, 0, 0.7]) {
+    const rail = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 4.2, 6), iron);
+    rail.rotation.x = Math.PI / 2;
+    rail.position.set(Math.sin(tilt) * 1.66, 2.05 + Math.cos(tilt) * 1.66, -0.85);
+    group.add(rail);
+  }
+  // In from the walls, and forward of the crowd, so both lamps stay inside the Rue Luxe frame.
+  group.add(streetLamp(-0.62, 2.35), streetLamp(0.68, 2.2));
   group.add(cafeSet(1.15, 0.95));
   if (!light) group.add(cafeSet(-1.45, 0.7));
   const shoppers = [
